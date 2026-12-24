@@ -228,8 +228,8 @@ class DfwApiClient {
     String? type,
   }) async {
     await _request('POST', '/inquiries', payload: {
-      if (type != null) 'type': type,
-      if (vendorId != null) 'vendor_id': vendorId,
+      'type': ?type,
+      'vendor_id': ?vendorId,
       'name': name,
       'email': email,
       'phone': phone,
@@ -476,7 +476,7 @@ class DfwApiClient {
   }) async {
     await _request('POST', '/cart/$productId', payload: {
       'quantity': quantity,
-      if (variantId != null) 'variant_id': variantId,
+      'variant_id': ?variantId,
       if (size != null && size.isNotEmpty) 'size': size,
       if (notes != null && notes.isNotEmpty) 'notes': notes,
     });
@@ -491,15 +491,15 @@ class DfwApiClient {
   }) async {
     await _request('PUT', '/cart/$productId', payload: {
       'quantity': quantity,
-      if (variantId != null) 'variant_id': variantId,
-      if (notes != null) 'notes': notes,
+      'variant_id': ?variantId,
+      'notes': ?notes,
     });
     await getCart();
   }
 
   Future<void> removeFromCart({required int productId, int? variantId}) async {
     await _request('DELETE', '/cart/$productId', payload: {
-      if (variantId != null) 'variant_id': variantId,
+      'variant_id': ?variantId,
     });
     await getCart();
   }
@@ -634,5 +634,351 @@ class DfwApiClient {
       'description': description,
       'message': description,
     });
+  }
+
+  // ==================== VENDOR (FACTORY) AUTH & DASHBOARD ====================
+
+  Future<void> vendorLogin(String emailOrPhone, String password) async {
+    final res = await _request('POST', '/vendor/auth/login', payload: {
+      'login': emailOrPhone,
+      'password': password,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    final token = data['token']?.toString();
+    final user = data['user'] is Map ? Map<String, dynamic>.from(data['user'] as Map) : null;
+    if (token == null || token.isEmpty) {
+      throw ApiException('Login token missing');
+    }
+    await state.setAuth(token, user);
+  }
+
+  Future<Map<String, dynamic>> vendorRegister({
+    required String ownerName,
+    required String ownerEmail,
+    required String ownerPhone,
+    required String ownerPassword,
+    required String ownerPasswordConfirmation,
+    required String nameEn,
+    String? nameAr,
+    String? address,
+    bool startTrial = true,
+  }) async {
+    final res = await _request('POST', '/vendor/auth/register', payload: {
+      'owner_name': ownerName,
+      'owner_email': ownerEmail,
+      'owner_phone': ownerPhone,
+      'owner_password': ownerPassword,
+      'owner_password_confirmation': ownerPasswordConfirmation,
+      'name': {
+        'en': nameEn,
+        if (nameAr != null && nameAr.isNotEmpty) 'ar': nameAr,
+      },
+      if (address != null && address.isNotEmpty) 'address': address,
+      'start_trial': startTrial,
+    });
+    final Map<String, dynamic> data =
+        res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    final token = data['token']?.toString();
+    final user = data['user'] is Map ? Map<String, dynamic>.from(data['user'] as Map) : null;
+    if (token != null && token.isNotEmpty) {
+      await state.setAuth(token, user);
+    }
+    return data;
+  }
+
+  Future<VendorDashboardModel> getVendorDashboard() async {
+    final res = await _request('GET', '/vendor/dashboard');
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return VendorDashboardModel.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> getVendorProfile() async {
+    final res = await _request('GET', '/vendor/profile');
+    return res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+  }
+
+  Future<VendorModel> updateVendorProfile({
+    required String nameEn,
+    required String nameAr,
+    String? phone,
+    String? address,
+    String? shortDescEn,
+    String? shortDescAr,
+    String? descEn,
+    String? descAr,
+    int? foundedYear,
+    List<int>? categories,
+  }) async {
+    final res = await _request('POST', '/vendor/profile', payload: {
+      'name': {'en': nameEn, 'ar': nameAr.isNotEmpty ? nameAr : nameEn},
+      'phone': ?phone,
+      'address': ?address,
+      if (shortDescEn != null || shortDescAr != null)
+        'short_description': {
+          'en': ?shortDescEn,
+          'ar': ?shortDescAr,
+        },
+      if (descEn != null || descAr != null)
+        'description': {
+          'en': ?descEn,
+          'ar': ?descAr,
+        },
+      'founded_year': ?foundedYear,
+      'categories': ?categories,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return VendorModel.fromJson(data);
+  }
+
+  Future<List<VendorOrderModel>> getVendorOrders({
+    String search = '',
+    String status = '',
+    int page = 1,
+  }) async {
+    final res = await _request('GET', '/vendor/orders', params: {
+      'search': search,
+      'status': status,
+      'page': page.toString(),
+      'per_page': '25',
+    });
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => VendorOrderModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<VendorOrderModel> getVendorOrder(int vendorOrderId) async {
+    final res = await _request('GET', '/vendor/orders/$vendorOrderId');
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return VendorOrderModel.fromJson(data);
+  }
+
+  Future<VendorOrderModel> updateVendorOrderStatus(int vendorOrderId, String status) async {
+    final res = await _request('POST', '/vendor/orders/$vendorOrderId/update-status', payload: {
+      'status': status,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return VendorOrderModel.fromJson(data);
+  }
+
+  Future<List<ProductModel>> getVendorProducts({
+    String search = '',
+    String status = '',
+    String approvalStatus = '',
+    int page = 1,
+  }) async {
+    final res = await _request('GET', '/vendor/products', params: {
+      'search': search,
+      'status': status,
+      'approval_status': approvalStatus,
+      'page': page.toString(),
+      'per_page': '30',
+    });
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => ProductModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<Map<String, dynamic>> getVendorProductDetail(int productId) async {
+    final res = await _request('GET', '/vendor/products/$productId');
+    return res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+  }
+
+  Future<ProductModel> createVendorProduct({
+    required String nameEn,
+    String? nameAr,
+    String? descriptionEn,
+    String? descriptionAr,
+    String? sku,
+    required double price,
+    int moq = 1,
+    List<int>? categories,
+    List<String>? sizes,
+    bool isActive = true,
+  }) async {
+    final res = await _request('POST', '/vendor/products', payload: {
+      'type': 'simple',
+      'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
+      if (descriptionEn != null || descriptionAr != null)
+        'description': {
+          'en': ?descriptionEn,
+          'ar': ?descriptionAr,
+        },
+      if (sku != null && sku.isNotEmpty) 'sku': sku,
+      'price': price,
+      'moq': moq,
+      if (categories != null && categories.isNotEmpty) 'categories': categories,
+      if (sizes != null && sizes.isNotEmpty) 'sizes': sizes,
+      'is_active': isActive,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return ProductModel.fromJson(data);
+  }
+
+  Future<ProductModel> updateVendorProduct(
+    int productId, {
+    required String nameEn,
+    String? nameAr,
+    String? descriptionEn,
+    String? descriptionAr,
+    String? sku,
+    required double price,
+    int moq = 1,
+    List<int>? categories,
+    List<String>? sizes,
+    bool isActive = true,
+  }) async {
+    final res = await _request('POST', '/vendor/products/$productId', payload: {
+      'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
+      if (descriptionEn != null || descriptionAr != null)
+        'description': {
+          'en': ?descriptionEn,
+          'ar': ?descriptionAr,
+        },
+      if (sku != null && sku.isNotEmpty) 'sku': sku,
+      'price': price,
+      'moq': moq,
+      if (categories != null && categories.isNotEmpty) 'categories': categories,
+      if (sizes != null && sizes.isNotEmpty) 'sizes': sizes,
+      'is_active': isActive,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return ProductModel.fromJson(data);
+  }
+
+  Future<void> deleteVendorProduct(int productId) async {
+    await _request('DELETE', '/vendor/products/$productId');
+  }
+
+  Future<ProductModel> toggleVendorProductActive(int productId) async {
+    final res = await _request('POST', '/vendor/products/$productId/toggle-active', payload: {});
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return ProductModel.fromJson(data);
+  }
+
+  Future<void> updateVendorBranchStock({
+    required int productId,
+    required int branchId,
+    required int quantity,
+  }) async {
+    await _request('POST', '/vendor/products/$productId/update-branch-stock', payload: {
+      'branch_id': branchId,
+      'type': 'simple',
+      'quantity': quantity,
+    });
+  }
+
+  Future<List<VendorInquiryModel>> getVendorInquiries({String status = '', String type = '', String search = ''}) async {
+    final res = await _request('GET', '/vendor/inquiries', params: {
+      'status': status,
+      'type': type,
+      'search': search,
+      'per_page': '30',
+    });
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => VendorInquiryModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<VendorInquiryModel> updateVendorInquiryStatus(int inquiryId, String status, {String? notes}) async {
+    final res = await _request('POST', '/vendor/inquiries/$inquiryId/status', payload: {
+      'status': status,
+      'notes': ?notes,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return VendorInquiryModel.fromJson(data);
+  }
+
+  Future<List<BranchModel>> getVendorBranches() async {
+    final res = await _request('GET', '/vendor/branches');
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => BranchModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<BranchModel> createVendorBranch({
+    required String nameEn,
+    String? nameAr,
+    required String address,
+    String? phone,
+    bool isActive = true,
+  }) async {
+    final res = await _request('POST', '/vendor/branches', payload: {
+      'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
+      'address': address,
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+      'is_active': isActive,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return BranchModel.fromJson(data);
+  }
+
+  Future<void> toggleVendorBranchActive(int branchId) async {
+    await _request('POST', '/vendor/branches/$branchId/toggle-active', payload: {});
+  }
+
+  Future<void> deleteVendorBranch(int branchId) async {
+    await _request('DELETE', '/vendor/branches/$branchId');
+  }
+
+  Future<({double availableBalance, List<VendorWithdrawalModel> withdrawals})> getVendorWithdrawals() async {
+    final res = await _request('GET', '/vendor/withdrawals', params: {'per_page': '30'});
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    final rawList = data['withdrawals'];
+    final list = rawList is List
+        ? rawList.whereType<Map>().map((e) => VendorWithdrawalModel.fromJson(Map<String, dynamic>.from(e))).toList()
+        : <VendorWithdrawalModel>[];
+    return (
+      availableBalance: toDoubleOrNull(data['available_balance']) ?? 0,
+      withdrawals: list,
+    );
+  }
+
+  Future<double> createVendorWithdrawal({
+    required double amount,
+    String? method,
+    String? notes,
+  }) async {
+    final res = await _request('POST', '/vendor/withdrawals', payload: {
+      'amount': amount,
+      if (method != null && method.isNotEmpty) 'method': method,
+      if (notes != null && notes.isNotEmpty) 'notes': notes,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return toDoubleOrNull(data['available_balance']) ?? 0;
+  }
+
+  Future<Map<String, dynamic>> getVendorSubscriptions() async {
+    final res = await _request('GET', '/vendor/subscriptions');
+    return res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+  }
+
+  Future<void> subscribeVendorPlan(int planId, {bool immediate = true}) async {
+    await _request('POST', '/vendor/plans/subscribe', payload: {
+      'plan_id': planId,
+      'immediate': immediate,
+    });
+  }
+
+  Future<Map<String, dynamic>> getVendorReportSummary({String preset = '30d'}) async {
+    final res = await _request('GET', '/vendor/reports/summary', params: {'preset': preset});
+    return res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+  }
+
+  Future<List<VendorCatalogItemModel>> getVendorCatalogs({String status = ''}) async {
+    final res = await _request('GET', '/vendor/catalogs', params: {
+      'status': status,
+      'per_page': '30',
+    });
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => VendorCatalogItemModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  Future<void> publishVendorCatalog(int catalogId) async {
+    await _request('POST', '/vendor/catalogs/$catalogId/publish', payload: {});
+  }
+
+  Future<void> unpublishVendorCatalog(int catalogId) async {
+    await _request('POST', '/vendor/catalogs/$catalogId/unpublish', payload: {});
   }
 }

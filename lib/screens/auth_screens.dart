@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/api_client.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -48,7 +47,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await widget.api.login(_loginCtrl.text.trim(), _passCtrl.text);
+      if (_selectedRole == 1) {
+        await widget.api.vendorLogin(_loginCtrl.text.trim(), _passCtrl.text);
+      } else {
+        await widget.api.login(_loginCtrl.text.trim(), _passCtrl.text);
+      }
       if (mounted) widget.onAuthenticated();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -89,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 18),
             Text(
               isVendorTab
-                  ? st.tr('بوابة المصانع والمصممين', 'Factory & Manufacturer Portal')
+                  ? st.tr('دخول لوحة المصنع والموردين', 'Factory & Vendor Sign In')
                   : st.tr('دخول المشترين التجاريين', 'Wholesale Buyer Sign In'),
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
@@ -97,8 +100,8 @@ class _LoginScreenState extends State<LoginScreen> {
             Text(
               isVendorTab
                   ? st.tr(
-                      'إدارة صالة العرض، الكتالوجات، والموديلات من لوحة تحكم المصنع.',
-                      'Manage your factory showroom, digital lookbooks & wholesale catalog.',
+                      'سجّل دخولك كمالك مصنع أو موظف فرع لإدارة الطلبات، المنتجات، والكتالوجات.',
+                      'Sign in as factory owner or branch staff to manage orders, products, and lookbooks.',
                     )
                   : st.tr(
                       'سجّل دخولك للوصول إلى أسعار الجملة، صالات العرض الافتراضية، وطلبات التسعير.',
@@ -144,179 +147,134 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            if (!isVendorTab) ...[
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_error != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: DfwColors.dangerSoft,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(_error!, style: const TextStyle(color: DfwColors.onDangerSoft, fontSize: 12.5)),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: DfwColors.dangerSoft,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      TextField(
-                        controller: _loginCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: InputDecoration(
-                          labelText: st.tr('البريد الإلكتروني أو رقم الجوال', 'Email or Phone'),
-                          prefixIcon: const Icon(Icons.mail_outline),
+                        child: Text(_error!, style: const TextStyle(color: DfwColors.onDangerSoft, fontSize: 12.5)),
+                      ),
+                    TextField(
+                      controller: _loginCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        labelText: st.tr('البريد الإلكتروني أو رقم الجوال', 'Email or Phone'),
+                        prefixIcon: const Icon(Icons.mail_outline),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passCtrl,
+                      obscureText: _obscure,
+                      decoration: InputDecoration(
+                        labelText: st.tr('كلمة المرور', 'Password'),
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _passCtrl,
-                        obscureText: _obscure,
-                        decoration: InputDecoration(
-                          labelText: st.tr('كلمة المرور', 'Password'),
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                            onPressed: () => setState(() => _obscure = !_obscure),
-                          ),
-                        ),
-                      ),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: TextButton(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ForgotPasswordScreen(
-                                state: st,
-                                api: widget.api,
-                                onSuccess: widget.onAuthenticated,
-                              ),
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ForgotPasswordScreen(
+                              state: st,
+                              api: widget.api,
+                              onSuccess: widget.onAuthenticated,
                             ),
                           ),
-                          child: Text(st.tr('نسيت كلمة المرور؟', 'Forgot password?')),
                         ),
+                        child: Text(st.tr('نسيت كلمة المرور؟', 'Forgot password?')),
                       ),
-                      const SizedBox(height: 6),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                        onPressed: _loading ? null : _submit,
-                        icon: const Icon(Icons.login_rounded, size: 18),
-                        label: Text(
-                          _loading ? st.tr('جارٍ الدخول...', 'Signing in...') : st.tr('دخول إلى صالات العرض', 'Enter Showrooms'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.verified_user, color: DfwColors.deepCherry, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        st.tr('حسابات المكاتب والبوتيكات تدعم الشراء بالجملة وعروض الأسعار', 'Verified buyer accounts unlock cart checkout & RFQ requests'),
-                        style: const TextStyle(fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 6),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: _loading ? null : _submit,
+                      icon: Icon(isVendorTab ? Icons.dashboard_rounded : Icons.login_rounded, size: 18),
+                      label: Text(
+                        _loading
+                            ? st.tr('جارٍ الدخول...', 'Signing in...')
+                            : isVendorTab
+                                ? st.tr('دخول إلى لوحة المصنع', 'Enter Factory Dashboard')
+                                : st.tr('دخول إلى صالات العرض', 'Enter Showrooms'),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
                 children: [
-                  Text(st.tr('متجر جديد؟ ', 'New boutique? '), style: const TextStyle(color: DfwColors.muted)),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => RegisterScreen(
-                          state: st,
-                          api: widget.api,
-                          initialFactoryTab: false,
-                          onAuthenticated: widget.onAuthenticated,
-                        ),
-                      ),
+                  Icon(
+                    isVendorTab ? Icons.factory_outlined : Icons.verified_user,
+                    color: DfwColors.deepCherry,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isVendorTab
+                          ? st.tr(
+                              'يدعم دخول المالك ومدير الفرع مع ضبط الصلاحيات تلقائياً',
+                              'Supports both Factory Owners & Branch Staff with scoped permissions',
+                            )
+                          : st.tr(
+                              'حسابات المكاتب والبوتيكات تدعم الشراء بالجملة وعروض الأسعار',
+                              'Verified buyer accounts unlock cart checkout & RFQ requests',
+                            ),
+                      style: const TextStyle(fontSize: 12.5),
                     ),
-                    child: Text(st.tr('إنشاء حساب تجاري جديد', 'Create Buyer Account')),
                   ),
                 ],
               ),
-            ] else ...[
-              // Vendor (Factory) Entry Card respecting backend API limits
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.factory_outlined, color: DfwColors.deepCherry),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              st.tr('تشغيل حساب المصنع في التطبيق', 'Factory Access Options'),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                        ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  isVendorTab ? st.tr('مصنع جديد؟ ', 'New factory? ') : st.tr('متجر جديد؟ ', 'New boutique? '),
+                  style: const TextStyle(color: DfwColors.muted),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => RegisterScreen(
+                        state: st,
+                        api: widget.api,
+                        initialFactoryTab: isVendorTab,
+                        onAuthenticated: widget.onAuthenticated,
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: DfwColors.primarySoft,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          st.tr(
-                            'ملاحظة الباك إند: مسار POST /api/auth/login مخصص للمشترين ويرفض حسابات المصانع، كما لا توجد بعد مسارات /api/vendor/* للوحة التحكم. يمكنك بدء تجربة مصنع مجانية مباشرة عبر API أو فتح لوحة الويب.',
-                            'Backend Note: POST /api/auth/login rejects vendor roles and /api/vendor/* dashboard endpoints are not yet exposed. You can launch a Factory Trial directly via API or sign in on the Web Dashboard.',
-                          ),
-                          style: const TextStyle(color: DfwColors.onPrimarySoft, fontSize: 12.5, height: 1.5),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (st.demoTrialEnabled)
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                          icon: const Icon(Icons.rocket_launch_outlined, size: 18),
-                          label: Text(st.tr('بدء تجربة مصنع مجانية (لوحة المصنع)', 'Start Free Factory Trial (Dashboard)')),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => RegisterScreen(
-                                state: st,
-                                api: widget.api,
-                                initialFactoryTab: true,
-                                onAuthenticated: widget.onAuthenticated,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                        icon: const Icon(Icons.open_in_new, size: 18),
-                        label: Text(st.tr('تسجيل دخول مصنع حالي (لوحة الويب)', 'Existing Factory Login (Web Portal)')),
-                        onPressed: () => launchUrl(
-                          Uri.parse('${st.webBaseUrl}/login'),
-                          mode: LaunchMode.externalApplication,
-                        ),
-                      ),
-                    ],
+                    ),
+                  ),
+                  child: Text(
+                    isVendorTab
+                        ? st.tr('تسجيل مصنع جديد', 'Register Factory')
+                        : st.tr('إنشاء حساب تجاري جديد', 'Create Buyer Account'),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ],
         ),
       ),
@@ -378,6 +336,7 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   late bool _isFactory;
+  late bool _startTrial;
   final _nameCtrl = TextEditingController();
   final _factoryNameCtrl = TextEditingController();
   final _factoryNameArCtrl = TextEditingController();
@@ -393,6 +352,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void initState() {
     super.initState();
     _isFactory = widget.initialFactoryTab;
+    _startTrial = widget.state.demoTrialEnabled;
   }
 
   @override
@@ -415,17 +375,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
     try {
       if (_isFactory) {
-        await widget.api.registerFactoryTrial(
-          factoryName: _factoryNameCtrl.text.trim(),
-          factoryNameAr: _factoryNameArCtrl.text.trim(),
+        final data = await widget.api.vendorRegister(
           ownerName: _nameCtrl.text.trim(),
-          email: _emailCtrl.text.trim(),
-          phone: _phoneCtrl.text.trim(),
-          password: _passCtrl.text,
-          passwordConfirmation: _confirmCtrl.text,
+          ownerEmail: _emailCtrl.text.trim(),
+          ownerPhone: _phoneCtrl.text.trim(),
+          ownerPassword: _passCtrl.text,
+          ownerPasswordConfirmation: _confirmCtrl.text,
+          nameEn: _factoryNameCtrl.text.trim(),
+          nameAr: _factoryNameArCtrl.text.trim(),
           address: _addressCtrl.text.trim(),
+          startTrial: _startTrial && widget.state.demoTrialEnabled,
         );
-        if (mounted) {
+        if (!mounted) return;
+        if (data['requires_verification'] == true) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => OtpVerifyScreen(
+                state: widget.state,
+                api: widget.api,
+                email: _emailCtrl.text.trim(),
+                onVerified: () {
+                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  widget.onAuthenticated();
+                },
+              ),
+            ),
+          );
+        } else {
           Navigator.of(context).popUntil((r) => r.isFirst);
           widget.onAuthenticated();
         }
@@ -490,7 +466,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 Expanded(
                   child: _RolePill(
-                    label: st.tr('تسجيل مصنع (تجربة مجانية)', 'Factory Free Trial'),
+                    label: st.tr('تسجيل مصنع (Factory)', 'Factory / Vendor'),
                     selected: _isFactory,
                     onTap: () => setState(() {
                       _isFactory = true;
@@ -548,7 +524,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   TextField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
-                    decoration: InputDecoration(labelText: st.tr('رقم الجوال', 'Phone Number')),
+                    decoration: InputDecoration(
+                      labelText: _isFactory ? st.tr('رقم الجوال *', 'Phone Number *') : st.tr('رقم الجوال', 'Phone Number'),
+                    ),
                   ),
                   if (_isFactory) ...[
                     const SizedBox(height: 10),
@@ -556,6 +534,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       controller: _addressCtrl,
                       decoration: InputDecoration(labelText: st.tr('عنوان المصنع', 'Factory Address')),
                     ),
+                    if (st.demoTrialEnabled) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(st.tr('بدء فترة تجريبية مجانية فوراً', 'Start Free Trial Immediately'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        subtitle: Text(st.tr('دخول فوري للوحة المصنع دون انتظار التفعيل', 'Instant entry to Factory Dashboard'), style: const TextStyle(fontSize: 12)),
+                        value: _startTrial,
+                        onChanged: (v) => setState(() => _startTrial = v),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 10),
                   TextField(
@@ -577,7 +565,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       _loading
                           ? st.tr('جارٍ التسجيل...', 'Creating account...')
                           : _isFactory
-                              ? st.tr('إنشاء صالة المصنع والدخول', 'Launch Factory Trial')
+                              ? (_startTrial && st.demoTrialEnabled
+                                  ? st.tr('إنشاء صالة المصنع والدخول', 'Launch Factory Trial')
+                                  : st.tr('تسجيل المصنع وتأكيد البريد', 'Register Factory & Verify'))
                               : st.tr('إنشاء الحساب وتأكيد البريد', 'Register & Verify Email'),
                     ),
                   ),

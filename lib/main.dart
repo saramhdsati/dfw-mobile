@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:material_ui/material_ui.dart';
 import 'core/api_client.dart';
 import 'core/app_state.dart';
 import 'core/theme.dart';
@@ -9,10 +10,9 @@ import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/vendor_dashboard_screens.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState();
-  await state.load();
   runApp(DfwApp(state: state));
 }
 
@@ -61,10 +61,26 @@ class _DfwAppState extends State<DfwApp> {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: _buildRootScreen(st),
+          home: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 550),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(
+              key: ValueKey(_rootKey(st)),
+              child: _buildRootScreen(st),
+            ),
+          ),
         );
       },
     );
+  }
+
+  String _rootKey(AppState st) {
+    if (!_splashDone) return 'splash';
+    if (!st.onboardingSeen && !st.isLoggedIn) return 'onboarding';
+    if (st.isLoggedIn) return st.isVendorUser ? 'vendor' : 'buyer';
+    if (st.guestMode) return 'guest';
+    return 'login';
   }
 
   Widget _buildRootScreen(AppState st) {

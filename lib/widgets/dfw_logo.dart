@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Renders the exact DFW vector monogram + sweeping fashion ribbon from dfw-reference.
 class DfwVectorLogo extends StatelessWidget {
@@ -90,7 +90,12 @@ class _DfwLogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(sx, sy);
 
-    void drawPiece(double progress, Path Function() buildPath, {bool clipSweep = false}) {
+    void drawPiece(
+      double progress,
+      Path Function() buildPath, {
+      bool clipSweep = false,
+      double anchorX = 0,
+    }) {
       final p = progress.clamp(0.0, 1.0);
       if (p <= 0) return;
       final paint = Paint()
@@ -100,69 +105,85 @@ class _DfwLogoPainter extends CustomPainter {
       if (clipSweep) {
         canvas.clipRect(Rect.fromLTWH(0, 0, 600 * p, 200));
       } else {
-        canvas.translate(-16 * (1 - p), 0);
+        final scale = 0.90 + (0.10 * p);
+        canvas.translate(-26 * (1 - p), 0);
+        canvas.translate(anchorX, 100);
+        canvas.scale(scale, scale);
+        canvas.translate(-anchorX, -100);
       }
       canvas.drawPath(buildPath(), paint);
       canvas.restore();
     }
 
-    drawPiece(dProgress, () {
-      return Path()
-        ..moveTo(48, 24)
-        ..lineTo(118, 24)
-        ..cubicTo(174, 24, 210, 54, 218, 90)
-        ..cubicTo(202, 84, 184, 80, 166, 80)
-        ..cubicTo(154, 49, 128, 36, 96, 36)
-        ..lineTo(96, 108)
-        ..cubicTo(78, 122, 64, 136, 52, 148)
-        ..lineTo(52, 44)
-        ..cubicTo(52, 32, 48, 27, 40, 24)
-        ..close()
-        ..moveTo(96, 168)
-        ..cubicTo(128, 168, 156, 150, 168, 122)
-        ..cubicTo(184, 126, 198, 134, 212, 144)
-        ..cubicTo(192, 174, 156, 188, 112, 188)
-        ..lineTo(96, 188)
-        ..close();
-    });
+    drawPiece(
+      dProgress,
+      () {
+        return Path()
+          ..moveTo(48, 24)
+          ..lineTo(118, 24)
+          ..cubicTo(174, 24, 210, 54, 218, 90)
+          ..cubicTo(202, 84, 184, 80, 166, 80)
+          ..cubicTo(154, 49, 128, 36, 96, 36)
+          ..lineTo(96, 108)
+          ..cubicTo(78, 122, 64, 136, 52, 148)
+          ..lineTo(52, 44)
+          ..cubicTo(52, 32, 48, 27, 40, 24)
+          ..close()
+          ..moveTo(96, 168)
+          ..cubicTo(128, 168, 156, 150, 168, 122)
+          ..cubicTo(184, 126, 198, 134, 212, 144)
+          ..cubicTo(192, 174, 156, 188, 112, 188)
+          ..lineTo(96, 188)
+          ..close();
+      },
+      anchorX: 128,
+    );
 
-    drawPiece(fProgress, () {
-      return Path()
-        ..moveTo(220, 24)
-        ..lineTo(352, 24)
-        ..lineTo(352, 36)
-        ..lineTo(266, 36)
-        ..lineTo(266, 102)
-        ..cubicTo(284, 86, 308, 82, 328, 76)
-        ..lineTo(328, 98)
-        ..cubicTo(306, 94, 276, 96, 266, 114)
-        ..lineTo(266, 120)
-        ..cubicTo(250, 106, 236, 96, 226, 90)
-        ..lineTo(226, 42)
-        ..cubicTo(226, 32, 224, 27, 220, 24)
-        ..close();
-    });
+    drawPiece(
+      fProgress,
+      () {
+        return Path()
+          ..moveTo(220, 24)
+          ..lineTo(352, 24)
+          ..lineTo(352, 36)
+          ..lineTo(266, 36)
+          ..lineTo(266, 102)
+          ..cubicTo(284, 86, 308, 82, 328, 76)
+          ..lineTo(328, 98)
+          ..cubicTo(306, 94, 276, 96, 266, 114)
+          ..lineTo(266, 120)
+          ..cubicTo(250, 106, 236, 96, 226, 90)
+          ..lineTo(226, 42)
+          ..cubicTo(226, 32, 224, 27, 220, 24)
+          ..close();
+      },
+      anchorX: 280,
+    );
 
-    drawPiece(wProgress, () {
-      return Path()
-        ..moveTo(322, 24)
-        ..lineTo(352, 24)
-        ..lineTo(398, 122)
-        ..lineTo(438, 24)
-        ..lineTo(444, 24)
-        ..lineTo(490, 122)
-        ..lineTo(516, 54)
-        ..cubicTo(528, 24, 552, 12, 588, 12)
-        ..cubicTo(562, 18, 542, 36, 528, 68)
-        ..lineTo(474, 184)
-        ..lineTo(470, 184)
-        ..lineTo(424, 84)
-        ..lineTo(384, 184)
-        ..lineTo(380, 184)
-        ..lineTo(328, 54)
-        ..cubicTo(324, 42, 322, 32, 322, 24)
-        ..close();
-    });
+    drawPiece(
+      wProgress,
+      () {
+        return Path()
+          ..moveTo(322, 24)
+          ..lineTo(352, 24)
+          ..lineTo(398, 122)
+          ..lineTo(438, 24)
+          ..lineTo(444, 24)
+          ..lineTo(490, 122)
+          ..lineTo(516, 54)
+          ..cubicTo(528, 24, 552, 12, 588, 12)
+          ..cubicTo(562, 18, 542, 36, 528, 68)
+          ..lineTo(474, 184)
+          ..lineTo(470, 184)
+          ..lineTo(424, 84)
+          ..lineTo(384, 184)
+          ..lineTo(380, 184)
+          ..lineTo(328, 54)
+          ..cubicTo(324, 42, 322, 32, 322, 24)
+          ..close();
+      },
+      anchorX: 440,
+    );
 
     drawPiece(
       ribbonProgress,

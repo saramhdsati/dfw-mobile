@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:translateX="21"
+                android:translateY="43"
+                android:scaleX="0.11"
+                android:scaleY="0.11">
+                <path
+                    android:name="d1"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 48 24 L 118 24 C 174 24 210 54 218 90 C 202 84 184 80 166 80 C 154 49 128 36 96 36 L 96 108 C 78 122 64 136 52 148 L 52 44 C 52 32 48 27 40 24 Z" />
+                <path
+                    android:name="d2"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 96 168 C 128 168 156 150 168 122 C 184 126 198 134 212 144 C 192 174 156 188 112 188 L 96 188 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="d1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:propertyName="fillAlpha"
+                android:startOffset="50"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="d2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="450"
+                android:propertyName="fillAlpha"
+                android:startOffset="50"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

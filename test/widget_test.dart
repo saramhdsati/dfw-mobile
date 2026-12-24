@@ -62,9 +62,32 @@ void main() {
 
     expect(find.text('لوحة تحكم المصنع'), findsOneWidget);
     expect(find.text('اللوحة'), findsOneWidget);
+    expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('الكتالوجات'), findsOneWidget);
-    expect(find.text('العمليات'), findsOneWidget);
+    expect(find.text('المصنع'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('DFW app shows animated letter-by-letter splash screen on startup', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState();
+    await state.load();
+
+    await tester.pumpWidget(DfwApp(state: state));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('DIGITAL FASHION WORLD'), findsOneWidget);
+    expect(find.text('دخول عالم DFW'), findsNothing);
+    expect(find.text('إعادة عرض الحركة'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 8100));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('تخطي'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

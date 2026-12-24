@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group
+                android:translateX="21"
+                android:translateY="43"
+                android:scaleX="0.11"
+                android:scaleY="0.11">
+                <path
+                    android:name="d1"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 48 24 L 118 24 C 174 24 210 54 218 90 C 202 84 184 80 166 80 C 154 49 128 36 96 36 L 96 108 C 78 122 64 136 52 148 L 52 44 C 52 32 48 27 40 24 Z" />
+                <path
+                    android:name="d2"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 96 168 C 128 168 156 150 168 122 C 184 126 198 134 212 144 C 192 174 156 188 112 188 L 96 188 Z" />
+                <path
+                    android:name="f"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 220 24 L 352 24 L 352 36 L 266 36 L 266 102 C 284 86 308 82 328 76 L 328 98 C 306 94 276 96 266 114 L 266 120 C 250 106 236 96 226 90 L 226 42 C 226 32 224 27 220 24 Z" />
+                <path
+                    android:name="w"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 322 24 L 352 24 L 398 122 L 438 24 L 444 24 L 490 122 L 516 54 C 528 24 552 12 588 12 C 562 18 542 36 528 68 L 474 184 L 470 184 L 424 84 L 384 184 L 380 184 L 328 54 C 324 42 322 32 322 24 Z" />
+                <path
+                    android:name="ribbon"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFFFFF"
+                    android:pathData="M 14 184 C 48 176 74 146 104 118 C 138 86 178 78 216 92 C 248 104 276 132 308 152 C 336 168 362 172 384 158 C 362 184 328 192 292 178 C 258 164 228 132 194 116 C 162 102 128 108 104 136 C 84 158 90 182 112 188 C 78 188 46 184 14 184 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="d1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="260"
+                android:propertyName="fillAlpha"
+                android:startOffset="0"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="d2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="260"
+                android:propertyName="fillAlpha"
+                android:startOffset="0"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="f">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="260"
+                android:propertyName="fillAlpha"
+                android:startOffset="240"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="w">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="280"
+                android:propertyName="fillAlpha"
+                android:startOffset="480"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="ribbon">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="300"
+                android:propertyName="fillAlpha"
+                android:startOffset="740"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

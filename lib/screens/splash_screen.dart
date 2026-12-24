@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../core/api_client.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
@@ -24,33 +24,44 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   bool _navigated = false;
-  bool _readyToEnter = false;
+  bool _bootstrapped = false;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 8000),
     )..forward();
-    _bootstrap();
+    _ctrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _onAnimationComplete();
+      }
+    });
+
+    _syncApp();
   }
 
-  Future<void> _bootstrap() async {
+  Future<void> _syncApp() async {
+    await widget.state.load();
     try {
-      await widget.api.getPublicSettings().timeout(const Duration(seconds: 4));
+      await widget.api.getPublicSettings().timeout(const Duration(seconds: 2));
     } catch (_) {}
-
     if (widget.state.isLoggedIn) {
       try {
-        await widget.api.refreshUser().timeout(const Duration(seconds: 4));
+        await widget.api.refreshUser().timeout(const Duration(seconds: 2));
       } catch (_) {}
     }
+    _bootstrapped = true;
+  }
 
-    await Future<void>.delayed(const Duration(milliseconds: 2100));
+  Future<void> _onAnimationComplete() async {
     if (!mounted) return;
-    setState(() => _readyToEnter = true);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    if (!_bootstrapped) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
     _finish();
   }
 
@@ -68,13 +79,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
-    final st = widget.state;
-
     return Scaffold(
       backgroundColor: DfwColors.deepCherry,
       body: Stack(
         children: [
-          // Subtle Decorative Editorial Rings matching dfw_1 reference
           Positioned(
             top: -90,
             left: -90,
@@ -99,128 +107,26 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               ),
             ),
           ),
-          SafeArea(
+          Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                children: [
-                  // Top Season Tag
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.20),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                        ),
-                        child: Text(
-                          st.tr('منصة B2B للأزياء الفاخرة', 'B2B Luxury Fashion Platform'),
-                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text(
-                        'FW 2026',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  AnimatedBuilder(
-                    animation: _ctrl,
-                    builder: (context, _) {
-                      final t = _ctrl.value;
-                      double seg(double start, double end) =>
-                          ((t - start) / (end - start)).clamp(0.0, 1.0);
-                      return Column(
-                        children: [
-                          DfwVectorLogo(
-                            width: 268,
-                            color: Colors.white,
-                            dProgress: Curves.easeOutCubic.transform(seg(0.06, 0.34)),
-                            fProgress: Curves.easeOutCubic.transform(seg(0.22, 0.50)),
-                            wProgress: Curves.easeOutCubic.transform(seg(0.38, 0.66)),
-                            ribbonProgress: Curves.easeOutCubic.transform(seg(0.52, 0.86)),
-                            subtitleProgress: Curves.easeOut.transform(seg(0.70, 0.96)),
-                          ),
-                          const SizedBox(height: 22),
-                          Opacity(
-                            opacity: Curves.easeOut.transform(seg(0.65, 1.0)),
-                            child: Text(
-                              st.tr(
-                                'عالم الأزياء الرقمي — صالات عرض ثلاثية الأبعاد\nوربط مباشر بأرقى المصانع المعتمدة.',
-                                'Digital Fashion World — 3D Virtual Showrooms\n& Direct Verified Garment Manufacturers.',
-                              ),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.88),
-                                fontSize: 13.5,
-                                height: 1.6,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          SizedBox(
-                            width: 170,
-                            child: Column(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: LinearProgressIndicator(
-                                    value: _readyToEnter ? 1.0 : t,
-                                    minHeight: 3.5,
-                                    backgroundColor: Colors.white.withValues(alpha: 0.18),
-                                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  st.tr('جاري تهيئة صالات العرض...', 'Preparing showrooms...'),
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.78),
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const Spacer(),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: DfwColors.deepCherry,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                      ),
-                      onPressed: _finish,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      label: Text(
-                        st.tr('دخول عالم DFW', 'Enter DFW World'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Digital Fashion World • 2026',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.70),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: AnimatedBuilder(
+                animation: _ctrl,
+                builder: (context, _) {
+                  final t = _ctrl.value;
+                  double seg(double start, double end) =>
+                      ((t - start) / (end - start)).clamp(0.0, 1.0);
+                  final dVal = 0.55 + (0.45 * Curves.easeOutCubic.transform(seg(0.00, 0.10)));
+                  return DfwVectorLogo(
+                    width: 280,
+                    color: Colors.white,
+                    dProgress: dVal,
+                    fProgress: Curves.easeOutCubic.transform(seg(0.08, 0.34)),
+                    wProgress: Curves.easeOutCubic.transform(seg(0.32, 0.60)),
+                    ribbonProgress: Curves.easeOutCubic.transform(seg(0.56, 0.84)),
+                    subtitleProgress: Curves.easeOut.transform(seg(0.76, 0.96)),
+                  );
+                },
               ),
             ),
           ),
