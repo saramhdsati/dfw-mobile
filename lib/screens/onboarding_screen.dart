@@ -1,14 +1,19 @@
 import 'package:material_ui/material_ui.dart';
+import '../core/api_client.dart';
 import '../core/app_state.dart';
+import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/shared_widgets.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final AppState state;
+  final DfwApiClient? api;
   final VoidCallback onComplete;
 
   const OnboardingScreen({
     super.key,
     required this.state,
+    this.api,
     required this.onComplete,
   });
 
@@ -19,6 +24,24 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final _pageCtrl = PageController();
   int _index = 0;
+  List<SliderModel> _apiSliders = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSliders();
+  }
+
+  Future<void> _loadSliders() async {
+    final api = widget.api;
+    if (api == null) return;
+    try {
+      final list = await api.getSliders(placement: 'onboarding');
+      if (mounted && list.isNotEmpty) {
+        setState(() => _apiSliders = list);
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -135,153 +158,181 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: 16),
               Expanded(
-                child: PageView.builder(
-                  controller: _pageCtrl,
-                  itemCount: slides.length,
-                  onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (_, i) {
-                    final s = slides[i];
-                    return Column(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(24),
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF3E1C23), Color(0xFF1A1617)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                child: Builder(
+                  builder: (context) {
+                    final totalSlides = _apiSliders.length > slides.length ? _apiSliders.length : slides.length;
+                    return PageView.builder(
+                      controller: _pageCtrl,
+                      itemCount: totalSlides,
+                      onPageChanged: (i) => setState(() => _index = i),
+                      itemBuilder: (_, i) {
+                        final s = slides[i % slides.length];
+                        final apiSlider = i < _apiSliders.length ? _apiSliders[i] : null;
+                        final hasSliderImage = apiSlider?.image != null && apiSlider!.image!.isNotEmpty;
+
+                        return Column(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(24),
+                                  gradient: hasSliderImage
+                                      ? null
+                                      : const LinearGradient(
+                                          colors: [Color(0xFF3E1C23), Color(0xFF1A1617)],
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                        ),
+                                ),
+                                child: hasSliderImage
+                                    ? DfwNetworkImage(
+                                        url: apiSlider.image,
+                                        fit: BoxFit.cover,
+                                        fallbackIcon: s.icon,
+                                      )
+                                    : Padding(
+                                        padding: const EdgeInsets.all(24),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 60,
+                                              height: 60,
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(18),
+                                                border: Border.all(color: DfwColors.gold.withValues(alpha: 0.4)),
+                                              ),
+                                              child: Icon(s.icon, color: DfwColors.gold, size: 32),
+                                            ),
+                                            const Spacer(),
+                                            Text(
+                                              s.tag,
+                                              style: const TextStyle(
+                                                color: DfwColors.gold,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 1.8,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              s.title,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1.3,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              s.desc,
+                                              style: TextStyle(
+                                                color: Colors.white.withValues(alpha: 0.86),
+                                                fontSize: 14,
+                                                height: 1.6,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                               ),
                             ),
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 60,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(color: DfwColors.gold.withValues(alpha: 0.4)),
-                                  ),
-                                  child: Icon(s.icon, color: DfwColors.gold, size: 32),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  s.tag,
-                                  style: const TextStyle(
-                                    color: DfwColors.gold,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.8,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  s.title,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.3,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  s.desc,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.82),
-                                    fontSize: 14,
-                                    height: 1.6,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: s.highlights
-                              .map(
-                                (h) => Expanded(
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardTheme.color,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: Theme.of(context).colorScheme.outline),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        Icon(h.$1, color: DfwColors.deepCherry, size: 22),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          h.$2,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: s.highlights
+                                  .map(
+                                    (h) => Expanded(
+                                      child: Container(
+                                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).cardTheme.color,
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(color: Theme.of(context).colorScheme.outline),
                                         ),
-                                      ],
+                                        child: Column(
+                                          children: [
+                                            Icon(h.$1, color: DfwColors.deepCherry, size: 22),
+                                            const SizedBox(height: 6),
+                                            Text(
+                                              h.$2,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ],
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                        );
+                      },
                     );
                   },
                 ),
               ),
               const SizedBox(height: 18),
               // Dots indicator
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(
-                  slides.length,
-                  (i) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    width: i == _index ? 26 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: i == _index
-                          ? DfwColors.deepCherry
-                          : DfwColors.taupe.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(999),
+              Builder(
+                builder: (_) {
+                  final totalSlides = _apiSliders.length > slides.length ? _apiSliders.length : slides.length;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(
+                      totalSlides,
+                      (i) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: i == _index ? 26 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: i == _index
+                              ? DfwColors.deepCherry
+                              : DfwColors.taupe.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
-                  onPressed: () {
-                    if (_index < slides.length - 1) {
-                      _pageCtrl.nextPage(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                      );
-                    } else {
-                      _finish();
-                    }
-                  },
-                  icon: Icon(
-                    _index == slides.length - 1 ? Icons.login_rounded : Icons.arrow_forward_rounded,
-                    size: 18,
-                  ),
-                  label: Text(
-                    _index == slides.length - 1
-                        ? st.tr('ابدأ الآن', 'Get Started')
-                        : st.tr('التالي', 'Next'),
-                  ),
-                ),
+              Builder(
+                builder: (_) {
+                  final totalSlides = _apiSliders.length > slides.length ? _apiSliders.length : slides.length;
+                  final isLast = _index >= totalSlides - 1;
+                  return SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
+                      onPressed: () {
+                        if (!isLast) {
+                          _pageCtrl.nextPage(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                          );
+                        } else {
+                          _finish();
+                        }
+                      },
+                      icon: Icon(
+                        isLast ? Icons.login_rounded : Icons.arrow_forward_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        isLast ? st.tr('ابدأ الآن', 'Get Started') : st.tr('التالي', 'Next'),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

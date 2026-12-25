@@ -11,6 +11,8 @@ import 'package:dfw_mobile/main.dart';
 import 'package:dfw_mobile/screens/account_screen.dart';
 import 'package:dfw_mobile/screens/account_subscreens.dart';
 import 'package:dfw_mobile/screens/auth_screens.dart';
+import 'package:dfw_mobile/screens/home_screen.dart';
+import 'package:dfw_mobile/screens/onboarding_screen.dart';
 import 'package:dfw_mobile/screens/vendor_dashboard_screens.dart';
 import 'package:dfw_mobile/screens/vendor_subscreens.dart';
 import 'package:dfw_mobile/widgets/shared_widgets.dart';
@@ -64,11 +66,107 @@ class _FakeDfwApi extends DfwApiClient {
         const BranchModel(id: 10, vendorId: 1, rawName: {'en': 'Main Factory', 'ar': 'المصنع الرئيسي'}, address: 'Cairo'),
       ];
 
+  int getVendorDashboardCalls = 0;
+
   @override
-  Future<VendorDashboardModel> getVendorDashboard() async => VendorDashboardModel.fromJson({
-        'stats': {'total_products': 2, 'active_products': 2, 'today_orders': 1, 'month_orders': 4},
-        'recent_orders': [],
-      });
+  Future<VendorDashboardModel> getVendorDashboard() async {
+    getVendorDashboardCalls++;
+    return VendorDashboardModel.fromJson({
+      'stats': {'total_products': 2, 'active_products': 2, 'today_orders': 1, 'month_orders': 4},
+      'recent_orders': [],
+    });
+  }
+
+  final List<String?> sliderPlacementsRequested = [];
+  final List<int?> productCategoryIdsRequested = [];
+
+  @override
+  Future<List<SliderModel>> getSliders({String? placement}) async {
+    sliderPlacementsRequested.add(placement);
+    if (placement == 'onboarding') {
+      return [
+        SliderModel.fromJson({
+          'id': 1,
+          'title': 'Milan Autumn',
+          'title_translations': {'en': 'Milan Autumn', 'ar': 'خريف ميلانو'},
+          'subtitle': 'Onboarding lookbook',
+          'subtitle_translations': {'en': 'Onboarding lookbook', 'ar': 'كتالوج الافتتاح'},
+          'image': 'https://example.com/s1.jpg',
+          'placement': 'onboarding',
+          'target_type': 'none',
+          'target_id': null,
+          'link': null,
+        }),
+      ];
+    }
+    return [
+      SliderModel.fromJson({
+        'id': 2,
+        'title': 'Istanbul Silk',
+        'title_translations': {'en': 'Istanbul Silk', 'ar': 'حرير إسطنبول'},
+        'subtitle': 'Shop Silk Gowns',
+        'subtitle_translations': {'en': 'Shop Silk Gowns', 'ar': 'تسوق فساتين الحرير'},
+        'image': 'https://example.com/s2.jpg',
+        'placement': 'home',
+        'target_type': 'category',
+        'target_id': 11,
+        'link': null,
+      }),
+    ];
+  }
+
+  @override
+  Future<List<VendorModel>> getVendors({String search = '', int? categoryId, int page = 1}) async => [];
+
+  @override
+  Future<List<CatalogSummaryModel>> getCatalogs({int? vendorId, String search = '', String season = ''}) async => [];
+
+  @override
+  Future<List<ProductModel>> getProducts({int? vendorId, int? categoryId, String search = '', String sort = ''}) async {
+    productCategoryIdsRequested.add(categoryId);
+    return [];
+  }
+
+  @override
+  Future<List<CategoryModel>> getCategories() async => [];
+
+  @override
+  Future<List<VendorOrderModel>> getVendorOrders({String search = '', String status = '', int page = 1}) async => [];
+
+  @override
+  Future<List<VendorInquiryModel>> getVendorInquiries({String status = '', String type = '', String search = ''}) async => [];
+
+  @override
+  Future<List<VendorCatalogItemModel>> getVendorCatalogs({String status = ''}) async => [];
+
+  @override
+  Future<List<NotificationItemModel>> getNotifications() async => [
+        NotificationItemModel.fromJson({
+          'id': 'n-ticket',
+          'type': 'App\\Notifications\\TicketMessageAddedNotification',
+          'data': {
+            'ticket_id': 42,
+            'title': 'New ticket message',
+            'message': 'New message on ticket #42',
+          },
+          'read_at': null,
+          'created_at': DateTime.now().toIso8601String(),
+        }),
+      ];
+
+  @override
+  Future<void> markNotificationRead(String id) async {}
+
+  @override
+  Future<Map<String, dynamic>> getVendorProfile() async => {
+        'vendor': {
+          'id': 7,
+          'name': {'en': 'Nile Atelier', 'ar': 'أتلييه النيل'},
+          'phone': '0100000000',
+          'address': 'Cairo',
+          'description': {'en': 'Silk atelier', 'ar': 'مصنع حرير'},
+        },
+      };
 
   @override
   Future<List<ProductModel>> getVendorProducts({
@@ -493,5 +591,107 @@ void main() {
     expect(find.byType(Center), findsWidgets);
     expect(find.byIcon(Icons.lock_reset_rounded), findsOneWidget);
     expect(find.text('owner@nile.com'), findsOneWidget);
+  });
+
+  testWidgets('Profile photo buttons, AR/EN notification redirects, vendor lang reload, and sliders work', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({
+      'dfw_lang': 'en',
+      'dfw_onboarding_seen': true,
+      'dfw_auth_token': 'tok',
+      'dfw_auth_user': '{"id":1,"name":"Owner","email":"o@test.com","role":"vendor","roles":["vendor"],"vendor":{"id":7,"name":{"ar":"أتلييه النيل","en":"Nile Atelier"}}}',
+    });
+    final state = AppState();
+    await state.load();
+    final fakeApi = _FakeDfwApi(
+      state,
+      ticketToReturn: const TicketModel(id: 42, subject: 'Ticket 42', status: 'pending'),
+    );
+
+    // 1. User EditProfileScreen has photo picker button
+    await tester.pumpWidget(MaterialApp(home: EditProfileScreen(state: state, api: fakeApi)));
+    await tester.pumpAndSettle();
+    expect(find.text('Change Profile Photo'), findsOneWidget);
+
+    // 2. VendorProfileEditScreen has factory logo picker button
+    await tester.pumpWidget(MaterialApp(home: VendorProfileEditScreen(state: state, api: fakeApi)));
+    await tester.pumpAndSettle();
+    expect(find.text('Change Factory Logo'), findsOneWidget);
+
+    // 3. Notifications AR/EN localization (backend NotificationResource + fallback) + tap redirect
+    final nBackend = NotificationItemModel.fromJson({
+      'id': 'n-backend',
+      'type': 'custom_admin_broadcast',
+      'title': 'Winter Expo Live',
+      'message': 'Visit Hall B now.',
+      'title_translations': {'en': 'Winter Expo Live', 'ar': 'معرض الشتاء مباشر الآن'},
+      'message_translations': {'en': 'Visit Hall B now.', 'ar': 'قم بزيارة القاعة ب الآن.'},
+      'is_read': false,
+      'data': {'ticket_id': 42},
+    });
+    expect(nBackend.localizedTitle('en'), 'Winter Expo Live');
+    expect(nBackend.localizedTitle('ar'), 'معرض الشتاء مباشر الآن');
+    expect(nBackend.localizedBody('ar'), 'قم بزيارة القاعة ب الآن.');
+    expect(nBackend.isRead, isFalse);
+
+    final n = NotificationItemModel.fromJson({
+      'id': 'n-1',
+      'type': 'App\\Notifications\\TicketMessageAddedNotification',
+      'data': {'ticket_id': 42, 'title': 'New ticket message', 'message': 'New message on ticket #42'},
+    });
+    expect(n.localizedTitle('en'), 'Support Ticket Update');
+    expect(n.localizedTitle('ar'), 'تحديث تذكرة الدعم الفني');
+
+    await tester.pumpWidget(MaterialApp(home: NotificationsScreen(state: state, api: fakeApi)));
+    await tester.pumpAndSettle();
+    expect(find.text('Support Ticket Update'), findsOneWidget);
+    await tester.tap(find.text('Support Ticket Update'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TicketChatScreen), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    // Empty locale maps must never stringify as "{en: , ar: }"
+    expect(pickLocaleText({'en': '', 'ar': ''}, 'en'), '');
+
+    // 4. HomeScreen & OnboardingScreen show slider images without overlaid text + target routing
+    await tester.pumpWidget(MaterialApp(home: OnboardingScreen(state: state, api: fakeApi, onComplete: () {})));
+    await tester.pumpAndSettle();
+    expect(fakeApi.sliderPlacementsRequested, contains('onboarding'));
+    expect(find.text('Milan Autumn'), findsNothing);
+    expect(find.text('DIGITAL SHOWROOMS 3D'), findsNothing);
+    expect(find.byType(DfwNetworkImage), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HomeScreen(state: state, api: fakeApi, onNavigateTab: (_) {}))));
+    await tester.pumpAndSettle();
+    expect(fakeApi.sliderPlacementsRequested, contains('home'));
+    expect(find.byType(DfwErrorState), findsNothing);
+    expect(find.byType(DfwSlidersCarousel), findsOneWidget);
+    expect(find.text('Istanbul Silk'), findsNothing);
+    expect(find.text('Shop Silk Gowns'), findsNothing);
+
+    await tester.tap(find.byType(DfwSlidersCarousel));
+    await tester.pumpAndSettle();
+    expect(fakeApi.productCategoryIdsRequested, contains(11));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    // 5. VendorShell reloads dashboard translations when language switches EN -> AR
+    await tester.pumpWidget(MaterialApp(home: VendorShell(state: state, api: fakeApi)));
+    await tester.pumpAndSettle();
+    final initialCalls = fakeApi.getVendorDashboardCalls;
+    expect(find.text('Factory Dashboard'), findsOneWidget);
+
+    await state.setLang('ar');
+    await tester.pumpAndSettle();
+    expect(fakeApi.getVendorDashboardCalls, greaterThan(initialCalls));
+    expect(find.text('لوحة تحكم المصنع'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

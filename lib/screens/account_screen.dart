@@ -61,10 +61,20 @@ class AccountScreen extends StatelessWidget {
               leading: CircleAvatar(
                 radius: 26,
                 backgroundColor: DfwColors.primarySoft,
-                child: Text(
-                  (st.user?['name']?.toString() ?? 'D').characters.first.toUpperCase(),
-                  style: const TextStyle(color: DfwColors.deepCherry, fontWeight: FontWeight.w800, fontSize: 18),
-                ),
+                child: (st.user?['image']?.toString().isNotEmpty == true)
+                    ? ClipOval(
+                        child: DfwNetworkImage(
+                          url: st.user?['image']?.toString(),
+                          width: 52,
+                          height: 52,
+                          fit: BoxFit.cover,
+                          fallbackIcon: Icons.person_outline,
+                        ),
+                      )
+                    : Text(
+                        (st.user?['name']?.toString() ?? 'D').characters.first.toUpperCase(),
+                        style: const TextStyle(color: DfwColors.deepCherry, fontWeight: FontWeight.w800, fontSize: 18),
+                      ),
               ),
               title: Row(
                 children: [

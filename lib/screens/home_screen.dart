@@ -26,27 +26,59 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Future<({List<VendorModel> vendors, List<CatalogSummaryModel> catalogs, List<ProductModel> products, List<CategoryModel> categories})> _future;
+  late Future<
+      ({
+        List<SliderModel> sliders,
+        List<VendorModel> vendors,
+        List<CatalogSummaryModel> catalogs,
+        List<ProductModel> products,
+        List<CategoryModel> categories,
+      })> _future;
   int? _selectedCategoryId;
+  late String _lastLang;
 
   @override
   void initState() {
     super.initState();
+    _lastLang = widget.state.lang;
+    widget.state.addListener(_onStateChanged);
     _future = _load();
   }
 
-  Future<({List<VendorModel> vendors, List<CatalogSummaryModel> catalogs, List<ProductModel> products, List<CategoryModel> categories})> _load() async {
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (widget.state.lang != _lastLang && mounted) {
+      _lastLang = widget.state.lang;
+      _reload();
+    }
+  }
+
+  Future<
+      ({
+        List<SliderModel> sliders,
+        List<VendorModel> vendors,
+        List<CatalogSummaryModel> catalogs,
+        List<ProductModel> products,
+        List<CategoryModel> categories,
+      })> _load() async {
     final results = await Future.wait([
+      widget.api.getSliders(placement: 'home').catchError((_) => <SliderModel>[]),
       widget.api.getVendors(),
       widget.api.getCatalogs(),
       widget.api.getProducts(categoryId: _selectedCategoryId),
       widget.api.getCategories(),
     ]);
     return (
-      vendors: results[0] as List<VendorModel>,
-      catalogs: results[1] as List<CatalogSummaryModel>,
-      products: results[2] as List<ProductModel>,
-      categories: results[3] as List<CategoryModel>,
+      sliders: results[0] as List<SliderModel>,
+      vendors: results[1] as List<VendorModel>,
+      catalogs: results[2] as List<CatalogSummaryModel>,
+      products: results[3] as List<ProductModel>,
+      categories: results[4] as List<CategoryModel>,
     );
   }
 
@@ -54,6 +86,72 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _future = _load();
     });
+  }
+
+  Future<void> _handleSliderTap(
+    SliderModel s,
+    AppState st,
+    List<VendorModel> vendors,
+  ) async {
+    final targetType = s.targetType;
+    final targetId = s.targetId;
+    if (targetType == 'product' && targetId != null) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ProductDetailScreen(
+            state: st,
+            api: widget.api,
+            product: ProductModel(
+              id: targetId,
+              vendorId: 0,
+              rawName: s.rawTitle ?? '',
+              slug: '',
+              moq: 1,
+              sizes: const [],
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    if (targetType == 'vendor' && targetId != null) {
+      VendorModel? vendor;
+      for (final v in vendors) {
+        if (v.id == targetId) {
+          vendor = v;
+          break;
+        }
+      }
+      if (vendor == null) {
+        try {
+          vendor = await widget.api.getVendor(targetId);
+        } catch (_) {}
+      }
+      if (!mounted || vendor == null) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => FactoryDetailScreen(
+            state: st,
+            api: widget.api,
+            vendor: vendor!,
+          ),
+        ),
+      );
+      return;
+    }
+    if (targetType == 'category' && targetId != null) {
+      setState(() {
+        _selectedCategoryId = targetId;
+        _future = _load();
+      });
+      return;
+    }
+    if (s.link != null && s.link!.isNotEmpty) {
+      final uri = Uri.tryParse(s.link!);
+      if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
   }
 
   @override
@@ -82,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final data = snap.data!;
+          final sliders = data.sliders;
           final vendors = data.vendors;
           final catalogs = data.catalogs;
           final products = data.products;
@@ -90,6 +189,14 @@ class _HomeScreenState extends State<HomeScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (sliders.isNotEmpty) ...[
+                DfwSlidersCarousel(
+                  sliders: sliders,
+                  state: st,
+                  onTapSlider: (s) => _handleSliderTap(s, st, vendors),
+                ),
+                const SizedBox(height: 16),
+              ],
               // Editorial Hero Card matching home_dfw reference
               Container(
                 padding: const EdgeInsets.all(20),
@@ -379,57 +486,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   itemBuilder: (_, i) {
                     final p = products[i];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(16),
+                    return DfwProductGridCard(
+                      state: st,
+                      product: p,
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (_) => ProductDetailScreen(state: st, api: widget.api, product: p),
-                        ),
-                      ),
-                      child: Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Container(
-                                    color: Colors.white,
-                                    child: DfwNetworkImage(url: p.bestImage, fit: BoxFit.contain),
-                                  ),
-                                  Positioned(
-                                    top: 8,
-                                    left: 8,
-                                    child: DfwPillBadge(
-                                      label: 'MOQ ${p.moq}',
-                                      background: Colors.black.withValues(alpha: 0.72),
-                                      foreground: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(p.name(st.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                                  if (p.vendor != null) ...[
-                                    const SizedBox(height: 2),
-                                    Text(p.vendor!.name(st.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: DfwColors.muted)),
-                                  ],
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    p.price != null ? '${p.price!.toStringAsFixed(0)} ${st.currencyLabel}' : '—',
-                                    style: const TextStyle(color: DfwColors.deepCherry, fontWeight: FontWeight.w800, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     );

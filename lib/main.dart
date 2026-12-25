@@ -97,6 +97,7 @@ class _DfwAppState extends State<DfwApp> {
     if (!st.onboardingSeen && !st.isLoggedIn) {
       return OnboardingScreen(
         state: st,
+        api: _api,
         onComplete: () {},
       );
     }
