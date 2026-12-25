@@ -109,17 +109,33 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text('#DFW-${o.id}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                    _OrderStatusBadge(status: o.status, state: st),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('#DFW-${o.id}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                        if (o.createdAt != null && o.createdAt!.isNotEmpty)
+                                          Text(
+                                            formatDfwDateTime(o.createdAt, st.lang),
+                                            style: const TextStyle(color: DfwColors.muted, fontSize: 11),
+                                          ),
+                                      ],
+                                    ),
+                                    DfwStatusBadge(status: o.status, state: st),
                                   ],
                                 ),
                                 const SizedBox(height: 8),
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      '${o.vendorOrdersCount} ${st.tr('مصانع', 'factories')} · ${o.paymentStatus}',
-                                      style: const TextStyle(color: DfwColors.muted, fontSize: 12.5),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          '${o.vendorOrdersCount} ${st.tr('مصانع', 'factories')}',
+                                          style: const TextStyle(color: DfwColors.muted, fontSize: 12.5),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        DfwStatusBadge(status: o.paymentStatus, state: st, showIcon: false),
+                                      ],
                                     ),
                                     Text(
                                       '${o.total.toStringAsFixed(0)} ${st.currencyLabel}',
@@ -176,7 +192,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final st = widget.state;
 
     return Scaffold(
-      appBar: AppBar(title: Text('${st.tr('تفاصيل الطلب', 'Order Details')} #DFW-${widget.orderId}')),
+      appBar: AppBar(
+        title: Text('${st.tr('تفاصيل الطلب', 'Order Details')} #DFW-${widget.orderId}'),
+        actions: [
+          IconButton(
+            tooltip: st.tr('تحديث', 'Reload'),
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
       body: FutureBuilder<OrderModel>(
         future: _future,
         builder: (context, snap) {
@@ -188,39 +213,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           }
           final o = snap.data!;
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('#DFW-${o.id}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                          _OrderStatusBadge(status: o.status, state: st),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${st.tr('حالة الدفع:', 'Payment:')} ${o.paymentStatus} (${o.paymentMethod ?? '—'})',
-                        style: const TextStyle(color: DfwColors.muted),
-                      ),
-                      if (o.address != null) ...[
-                        const SizedBox(height: 6),
-                        Text('${st.tr('العنوان:', 'Address:')} ${o.address!.address}'),
-                      ],
-                    ],
-                  ),
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                DfwOrderProgressTracker(
+                  status: o.status,
+                  state: st,
+                  createdAt: o.createdAt,
                 ),
-              ),
-              const SizedBox(height: 14),
-              ...o.vendorOrders.map((vo) {
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
+                const SizedBox(height: 12),
+                Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -229,73 +233,161 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              vo.vendor?.name(st.lang) ?? '${st.tr('مصنع', 'Factory')} #${vo.vendorId}',
-                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                            ),
-                            _OrderStatusBadge(status: vo.status, state: st),
+                            Text('#DFW-${o.id}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                            DfwStatusBadge(status: o.paymentStatus, state: st),
                           ],
                         ),
-                        const Divider(height: 18),
-                        ...vo.items.map(
-                          (item) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${item.product?.name(st.lang) ?? 'SKU #${item.productId}'} × ${item.quantity}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Text(
-                                  '${item.total.toStringAsFixed(0)} ${st.currencyLabel}',
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
+                        const SizedBox(height: 8),
+                        _row(st.tr('طريقة الدفع', 'Payment Method'), o.paymentMethod ?? '—'),
+                        if (o.createdAt != null && o.createdAt!.isNotEmpty)
+                          _row(st.tr('تاريخ الطلب', 'Order Date'), formatDfwDateTime(o.createdAt, st.lang)),
+                        if (o.address != null) ...[
+                          const Divider(height: 18),
+                          Text(st.tr('عنوان التوصيل', 'Delivery Address'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          const SizedBox(height: 4),
+                          Text('${o.address!.name} · ${o.address!.phone}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                          Text(
+                            [o.address!.address, o.address!.city, o.address!.state]
+                                .where((e) => e != null && e.isNotEmpty)
+                                .join(' · '),
+                            style: const TextStyle(color: DfwColors.muted, fontSize: 12.5),
                           ),
-                        ),
+                        ],
+                        if (o.notes != null && o.notes!.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text('${st.tr('ملاحظات:', 'Notes:')} ${o.notes}', style: const TextStyle(color: DfwColors.muted)),
+                        ],
                       ],
                     ),
                   ),
-                );
-              }),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      _row(st.tr('المجموع الفرعي', 'Subtotal'), '${o.subTotal.toStringAsFixed(0)} ${st.currencyLabel}'),
-                      _row(st.tr('الشحن', 'Shipping'), '${o.totalShipping.toStringAsFixed(0)} ${st.currencyLabel}'),
-                      const Divider(),
-                      _row(st.tr('الإجمالي', 'Total'), '${o.total.toStringAsFixed(0)} ${st.currencyLabel}', bold: true),
-                    ],
+                ),
+                const SizedBox(height: 12),
+                ...o.vendorOrders.map((vo) {
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  vo.vendor?.name(st.lang) ?? '${st.tr('مصنع', 'Factory')} #${vo.vendorId}',
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                                ),
+                              ),
+                              DfwStatusBadge(status: vo.status, state: st),
+                            ],
+                          ),
+                          const Divider(height: 18),
+                          ...vo.items.map(
+                            (item) => Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: DfwNetworkImage(
+                                      url: item.product?.bestImage,
+                                      width: 44,
+                                      height: 44,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.product?.name(st.lang) ?? 'SKU #${item.productId}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.w700),
+                                        ),
+                                        Text(
+                                          '${item.quantity} × ${item.price.toStringAsFixed(0)} ${st.currencyLabel}',
+                                          style: const TextStyle(fontSize: 12, color: DfwColors.muted),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    '${item.total.toStringAsFixed(0)} ${st.currencyLabel}',
+                                    style: const TextStyle(fontWeight: FontWeight.w800),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        _row(st.tr('المجموع الفرعي', 'Subtotal'), '${o.subTotal.toStringAsFixed(0)} ${st.currencyLabel}'),
+                        if (o.orderDiscount > 0)
+                          _row(st.tr('خصم الطلب', 'Order Discount'), '-${o.orderDiscount.toStringAsFixed(0)} ${st.currencyLabel}'),
+                        if (o.couponDiscount > 0)
+                          _row(st.tr('خصم الكوبون', 'Coupon Discount'), '-${o.couponDiscount.toStringAsFixed(0)} ${st.currencyLabel}'),
+                        _row(st.tr('الشحن', 'Shipping'), '${o.totalShipping.toStringAsFixed(0)} ${st.currencyLabel}'),
+                        const Divider(),
+                        _row(st.tr('الإجمالي', 'Total'), '${o.total.toStringAsFixed(0)} ${st.currencyLabel}', bold: true),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  if (o.paymentStatus != 'paid' && o.status != 'cancelled')
-                    FilledButton.icon(
-                      icon: const Icon(Icons.payment, size: 18),
-                      label: Text(st.tr('إتمام الدفع', 'Pay Now')),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    if (o.paymentStatus != 'paid' && o.status != 'cancelled')
+                      FilledButton.icon(
+                        icon: const Icon(Icons.payment, size: 18),
+                        label: Text(st.tr('إتمام الدفع', 'Pay Now')),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                setState(() => _busy = true);
+                                try {
+                                  final res = await widget.api.payOrder(o.id, 'paymob', forceNew: true);
+                                  final url = res['checkout_url']?.toString();
+                                  if (url != null && url.isNotEmpty) {
+                                    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                                  }
+                                  _reload();
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                  }
+                                } finally {
+                                  if (mounted) setState(() => _busy = false);
+                                }
+                              },
+                      ),
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.replay, size: 18),
+                      label: Text(st.tr('إعادة الطلب', 'Reorder')),
                       onPressed: _busy
                           ? null
                           : () async {
                               setState(() => _busy = true);
                               try {
-                                final res = await widget.api.payOrder(o.id, 'paymob', forceNew: true);
-                                final url = res['checkout_url']?.toString();
-                                if (url != null && url.isNotEmpty) {
-                                  await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+                                await widget.api.reorder(o.id);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(st.tr('تمت إضافة المنتجات للسلة', 'Items added to cart'))),
+                                  );
                                 }
-                                _reload();
                               } catch (e) {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -305,52 +397,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                               }
                             },
                     ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.replay, size: 18),
-                    label: Text(st.tr('إعادة الطلب', 'Reorder')),
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            setState(() => _busy = true);
-                            try {
-                              await widget.api.reorder(o.id);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text(st.tr('تمت إضافة المنتجات للسلة', 'Items added to cart'))),
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-                              }
-                            } finally {
-                              if (mounted) setState(() => _busy = false);
-                            }
-                          },
-                  ),
-                  if (o.status == 'pending')
-                    TextButton.icon(
-                      icon: const Icon(Icons.cancel_outlined, color: DfwColors.danger, size: 18),
-                      label: Text(st.tr('إلغاء الطلب', 'Cancel Order'), style: const TextStyle(color: DfwColors.danger)),
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              setState(() => _busy = true);
-                              try {
-                                await widget.api.cancelOrder(o.id);
-                                _reload();
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                    if (o.status == 'pending')
+                      TextButton.icon(
+                        icon: const Icon(Icons.cancel_outlined, color: DfwColors.danger, size: 18),
+                        label: Text(st.tr('إلغاء الطلب', 'Cancel Order'), style: const TextStyle(color: DfwColors.danger)),
+                        onPressed: _busy
+                            ? null
+                            : () async {
+                                setState(() => _busy = true);
+                                try {
+                                  await widget.api.cancelOrder(o.id);
+                                  _reload();
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                  }
+                                } finally {
+                                  if (mounted) setState(() => _busy = false);
                                 }
-                              } finally {
-                                if (mounted) setState(() => _busy = false);
-                              }
-                            },
-                    ),
-                ],
-              ),
-            ],
+                              },
+                      ),
+                  ],
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -367,25 +437,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           Text(v, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w700, color: bold ? DfwColors.deepCherry : null)),
         ],
       ),
-    );
-  }
-}
-
-class _OrderStatusBadge extends StatelessWidget {
-  final String status;
-  final AppState state;
-
-  const _OrderStatusBadge({required this.status, required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = status.toLowerCase();
-    final isGood = s == 'delivered' || s == 'shipped' || s == 'completed';
-    final isBad = s == 'cancelled' || s == 'rejected';
-    return DfwPillBadge(
-      label: status,
-      background: isGood ? DfwColors.successSoft : (isBad ? DfwColors.dangerSoft : DfwColors.primarySoft),
-      foreground: isGood ? DfwColors.onSuccessSoft : (isBad ? DfwColors.onDangerSoft : DfwColors.onPrimarySoft),
     );
   }
 }

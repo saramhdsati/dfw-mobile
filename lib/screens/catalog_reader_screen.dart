@@ -78,7 +78,11 @@ class _CatalogReaderScreenState extends State<CatalogReaderScreen> {
                     Text(snap.error?.toString() ?? st.tr('تعذر تحميل الكتالوج', 'Unable to load catalog')),
                     const SizedBox(height: 12),
                     OutlinedButton(
-                      onPressed: () => setState(() => _future = widget.api.getSharedCatalog(widget.summary.shareToken)),
+                      onPressed: () {
+                        setState(() {
+                          _future = widget.api.getSharedCatalog(widget.summary.shareToken);
+                        });
+                      },
                       child: Text(st.tr('إعادة المحاولة', 'Retry')),
                     ),
                   ],

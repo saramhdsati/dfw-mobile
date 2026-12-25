@@ -202,7 +202,11 @@ class _VendorOverviewTabState extends State<_VendorOverviewTab> {
     _future = widget.api.getVendorDashboard();
   }
 
-  void _reload() => setState(() => _future = widget.api.getVendorDashboard());
+  void _reload() {
+    setState(() {
+      _future = widget.api.getVendorDashboard();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -541,12 +545,12 @@ class _VendorOrdersTabState extends State<_VendorOrdersTab> {
     final st = widget.state;
     final statuses = [
       ('', st.tr('الكل', 'All')),
-      ('pending', 'Pending'),
-      ('processing', 'Processing'),
-      ('ready_for_pickup', 'Ready'),
-      ('shipped', 'Shipped'),
-      ('delivered', 'Delivered'),
-      ('cancelled', 'Cancelled'),
+      ('pending', dfwStatusVisual('pending', st).label),
+      ('processing', dfwStatusVisual('processing', st).label),
+      ('ready_for_pickup', dfwStatusVisual('ready_for_pickup', st).label),
+      ('shipped', dfwStatusVisual('shipped', st).label),
+      ('delivered', dfwStatusVisual('delivered', st).label),
+      ('cancelled', dfwStatusVisual('cancelled', st).label),
     ];
 
     return Column(
@@ -608,15 +612,27 @@ class _VendorOrdersTabState extends State<_VendorOrdersTab> {
                     final o = list[i];
                     return Card(
                       child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: dfwStatusVisual(o.status, st).bg,
+                          child: Icon(dfwStatusVisual(o.status, st).icon, size: 18, color: dfwStatusVisual(o.status, st).fg),
+                        ),
                         title: Text('#${o.orderNumber ?? o.id} · ${o.customerName ?? st.tr('عميل', 'Buyer')}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text('${o.itemsCount} ${st.tr('أصناف', 'items')} · ${o.paymentStatus ?? ''}'),
+                        subtitle: Text(
+                          [
+                            '${o.itemsCount} ${st.tr('أصناف', 'items')}',
+                            if (o.paymentStatus != null && o.paymentStatus!.isNotEmpty)
+                              dfwStatusVisual(o.paymentStatus!, st).label,
+                            if (o.createdAt != null && o.createdAt!.isNotEmpty)
+                              formatDfwDateTime(o.createdAt, st.lang),
+                          ].join(' · '),
+                        ),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text('${o.total.toStringAsFixed(0)} ${st.currencyLabel}', style: const TextStyle(color: DfwColors.deepCherry, fontWeight: FontWeight.w800)),
                             const SizedBox(height: 4),
-                            DfwPillBadge(label: o.status),
+                            DfwStatusBadge(status: o.status, state: st, showIcon: false),
                           ],
                         ),
                         onTap: () async {
@@ -741,44 +757,149 @@ class _VendorProductsTabState extends State<_VendorProductsTab> {
                   }
                   final list = snap.data ?? [];
                   if (list.isEmpty) return Center(child: Text(st.tr('لا توجد منتجات حتى الآن', 'No products yet')));
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
+                  return GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 0.64,
+                    ),
                     itemCount: list.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (_, i) {
                       final p = list[i];
                       return Card(
-                        child: ListTile(
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: DfwNetworkImage(url: p.bestImage, width: 52, height: 52, fit: BoxFit.contain),
-                          ),
-                          title: Text(p.name(st.lang), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-                          subtitle: Text('MOQ ${p.moq} · ${p.price?.toStringAsFixed(0) ?? '—'} ${st.currencyLabel}'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: st.tr('تعديل', 'Edit'),
-                                icon: const Icon(Icons.edit_outlined, size: 20),
-                                onPressed: () async {
-                                  final saved = await Navigator.of(context).push<bool>(
-                                    MaterialPageRoute(builder: (_) => VendorProductFormScreen(state: st, api: widget.api, existing: p)),
-                                  );
-                                  if (saved == true) _reload();
-                                },
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => VendorProductDetailScreen(
+                                  state: st,
+                                  api: widget.api,
+                                  product: p,
+                                ),
                               ),
-                              IconButton(
-                                tooltip: st.tr('تفعيل / إيقاف', 'Toggle Active'),
-                                icon: const Icon(Icons.power_settings_new_rounded, size: 20, color: DfwColors.deepCherry),
-                                onPressed: () async {
-                                  try {
-                                    await widget.api.toggleVendorProductActive(p.id);
-                                    _reload();
-                                  } catch (e) {
-                                    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-                                  }
-                                },
+                            );
+                            _reload();
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      width: double.infinity,
+                                      color: Colors.white,
+                                      padding: const EdgeInsets.all(10),
+                                      child: DfwNetworkImage(url: p.bestImage, fit: BoxFit.contain),
+                                    ),
+                                    PositionedDirectional(
+                                      top: 8,
+                                      start: 8,
+                                      child: DfwStatusBadge(
+                                        status: p.isActive ? 'approved' : 'closed',
+                                        state: st,
+                                        showIcon: false,
+                                      ),
+                                    ),
+                                    PositionedDirectional(
+                                      top: 4,
+                                      end: 4,
+                                      child: Material(
+                                        color: Colors.white.withValues(alpha: 0.9),
+                                        shape: const CircleBorder(),
+                                        child: IconButton(
+                                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                          padding: EdgeInsets.zero,
+                                          tooltip: st.tr('تعديل', 'Edit'),
+                                          icon: const Icon(Icons.edit_outlined, size: 17, color: DfwColors.ink),
+                                          onPressed: () async {
+                                            final saved = await Navigator.of(context).push<bool>(
+                                              MaterialPageRoute(
+                                                builder: (_) => VendorProductFormScreen(
+                                                  state: st,
+                                                  api: widget.api,
+                                                  existing: p,
+                                                ),
+                                              ),
+                                            );
+                                            if (saved == true) _reload();
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(10),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      p.name(st.lang),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Row(
+                                      children: [
+                                        DfwPillBadge(
+                                          label: 'MOQ ${p.moq}',
+                                          background: DfwColors.surfaceSoft,
+                                          foreground: DfwColors.ink,
+                                        ),
+                                        if (p.sku != null && p.sku!.isNotEmpty) ...[
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              p.sku!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 10, color: DfwColors.muted),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${p.price?.toStringAsFixed(0) ?? '—'} ${st.currencyLabel}',
+                                          style: const TextStyle(
+                                            color: DfwColors.deepCherry,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          onTap: () async {
+                                            try {
+                                              await widget.api.toggleVendorProductActive(p.id);
+                                              _reload();
+                                            } catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text(e.toString())),
+                                                );
+                                              }
+                                            }
+                                          },
+                                          child: Icon(
+                                            Icons.power_settings_new_rounded,
+                                            size: 18,
+                                            color: p.isActive ? DfwColors.success : DfwColors.muted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -818,8 +939,17 @@ class _VendorRfqAndCatalogsTabState extends State<_VendorRfqAndCatalogsTab> {
     _rfqFuture = widget.api.getVendorInquiries();
   }
 
-  void _reloadRfqs() => setState(() => _rfqFuture = widget.api.getVendorInquiries());
-  void _reloadCats() => setState(() => _catFuture = widget.api.getVendorCatalogs());
+  void _reloadRfqs() {
+    setState(() {
+      _rfqFuture = widget.api.getVendorInquiries();
+    });
+  }
+
+  void _reloadCats() {
+    setState(() {
+      _catFuture = widget.api.getVendorCatalogs();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -883,7 +1013,7 @@ class _VendorRfqAndCatalogsTabState extends State<_VendorRfqAndCatalogsTab> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(child: Text(inq.subject, style: const TextStyle(fontWeight: FontWeight.w800))),
-                          DfwPillBadge(label: inq.status),
+                          DfwStatusBadge(status: inq.status, state: st),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -895,7 +1025,7 @@ class _VendorRfqAndCatalogsTabState extends State<_VendorRfqAndCatalogsTab> {
                         spacing: 8,
                         children: ['contacted', 'quoted', 'closed'].map((s) {
                           return ActionChip(
-                            label: Text(s),
+                            label: Text(dfwStatusVisual(s, st).label),
                             onPressed: () async {
                               try {
                                 await widget.api.updateVendorInquiryStatus(inq.id, s);
@@ -953,7 +1083,16 @@ class _VendorRfqAndCatalogsTabState extends State<_VendorRfqAndCatalogsTab> {
                         child: DfwNetworkImage(url: c.coverUrl, width: 52, height: 60, fallbackIcon: Icons.book_outlined),
                       ),
                       title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text('${c.pagesCount} ${st.tr('صفحة', 'pages')} · ${c.status}'),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            Text('${c.pagesCount} ${st.tr('صفحة', 'pages')}'),
+                            const SizedBox(width: 8),
+                            DfwStatusBadge(status: c.status, state: st, showIcon: false),
+                          ],
+                        ),
+                      ),
                       trailing: TextButton(
                         onPressed: () async {
                           try {
@@ -1078,6 +1217,22 @@ class _VendorMoreTab extends StatelessWidget {
                 title: Text(st.tr('الوضع الداكن', 'Dark Mode')),
                 value: st.isDark,
                 onChanged: st.setDarkMode,
+              ),
+              const Divider(height: 1),
+              _tile(
+                icon: Icons.info_outline,
+                title: st.tr('عن منصة DFW والدعم', 'About DFW & Support'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => InfoPagesScreen(state: st, api: api, showPolicies: false)),
+                ),
+              ),
+              const Divider(height: 1),
+              _tile(
+                icon: Icons.privacy_tip_outlined,
+                title: st.tr('سياسة الخصوصية والشروط', 'Privacy & Policies'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => InfoPagesScreen(state: st, api: api, showPolicies: true)),
+                ),
               ),
               const Divider(height: 1),
               _tile(

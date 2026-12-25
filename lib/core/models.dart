@@ -12,6 +12,71 @@ String pickLocaleText(dynamic value, String lang) {
   return value.toString().trim();
 }
 
+String formatDfwDateTime(String? raw, String lang, {DateTime? now}) {
+  if (raw == null) return '';
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final parsed = DateTime.tryParse(trimmed);
+  if (parsed == null) return trimmed;
+
+  final dt = parsed.toLocal();
+  final current = now ?? DateTime.now();
+  final diff = current.difference(dt);
+
+  if (!diff.isNegative) {
+    if (diff.inSeconds < 60) {
+      return lang == 'ar' ? 'الآن' : 'Just now';
+    }
+    if (diff.inMinutes < 60) {
+      final m = diff.inMinutes;
+      if (lang == 'ar') {
+        if (m == 1) return 'منذ دقيقة';
+        if (m == 2) return 'منذ دقيقتين';
+        if (m <= 10) return 'منذ $m دقائق';
+        return 'منذ $m دقيقة';
+      }
+      return m == 1 ? '1 min ago' : '$m mins ago';
+    }
+    if (diff.inHours < 24) {
+      final h = diff.inHours;
+      if (lang == 'ar') {
+        if (h == 1) return 'منذ ساعة';
+        if (h == 2) return 'منذ ساعتين';
+        if (h <= 10) return 'منذ $h ساعات';
+        return 'منذ $h ساعة';
+      }
+      return h == 1 ? '1 hr ago' : '$h hrs ago';
+    }
+    if (diff.inDays < 7) {
+      final d = diff.inDays;
+      if (lang == 'ar') {
+        if (d == 1) return 'منذ يوم';
+        if (d == 2) return 'منذ يومين';
+        return 'منذ $d أيام';
+      }
+      return d == 1 ? '1 day ago' : '$d days ago';
+    }
+  }
+
+  // >= 7 days (or future date): show exact date + 12h AM/PM time
+  const monthsEn = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final hour12 = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+  final minStr = dt.minute.toString().padLeft(2, '0');
+  final isPm = dt.hour >= 12;
+  final period = lang == 'ar' ? (isPm ? 'م' : 'ص') : (isPm ? 'PM' : 'AM');
+  final timeStr = '$hour12:$minStr $period';
+
+  if (lang == 'ar') {
+    final day = dt.day.toString().padLeft(2, '0');
+    final month = dt.month.toString().padLeft(2, '0');
+    return '$day/$month/${dt.year} · $timeStr';
+  }
+  return '${dt.day} ${monthsEn[dt.month - 1]} ${dt.year} · $timeStr';
+}
+
 double? toDoubleOrNull(dynamic v) {
   if (v == null) return null;
   if (v is num) return v.toDouble();
@@ -30,22 +95,33 @@ class CategoryModel {
   final dynamic rawName;
   final String? slug;
   final String? image;
+  final List<CategoryModel> children;
 
   const CategoryModel({
     required this.id,
     required this.rawName,
     this.slug,
     this.image,
+    this.children = const [],
   });
 
   String name(String lang) => pickLocaleText(rawName, lang);
 
   factory CategoryModel.fromJson(Map<String, dynamic> j) {
+    final kids = <CategoryModel>[];
+    if (j['children'] is List) {
+      for (final c in (j['children'] as List)) {
+        if (c is Map) {
+          kids.add(CategoryModel.fromJson(Map<String, dynamic>.from(c)));
+        }
+      }
+    }
     return CategoryModel(
       id: toIntValue(j['id']),
       rawName: j['name'],
       slug: j['slug']?.toString(),
       image: j['image']?.toString(),
+      children: kids,
     );
   }
 }
@@ -237,9 +313,15 @@ class ProductModel {
   final bool isFavorite;
   final bool isFeatured;
   final bool isNew;
+  final bool isActive;
+  final bool isBookable;
+  final String? lifecycleStatus;
   final double ratingAvg;
   final int ratingCount;
   final List<String> sizes;
+  final List<String> images;
+  final List<String> sourceExtras;
+  final List<CategoryModel> categories;
   final List<WholesaleTier> wholesaleTiers;
   final List<ProductVariantModel> variants;
   final VendorModel? vendor;
@@ -264,9 +346,15 @@ class ProductModel {
     this.isFavorite = false,
     this.isFeatured = false,
     this.isNew = false,
+    this.isActive = true,
+    this.isBookable = false,
+    this.lifecycleStatus,
     this.ratingAvg = 0,
     this.ratingCount = 0,
     required this.sizes,
+    this.images = const [],
+    this.sourceExtras = const [],
+    this.categories = const [],
     this.wholesaleTiers = const [],
     this.variants = const [],
     this.vendor,
@@ -274,11 +362,12 @@ class ProductModel {
 
   String name(String lang) => pickLocaleText(rawName, lang);
   String description(String lang) => pickLocaleText(rawDesc, lang);
-  String? get bestImage => frontImage ?? thumbImage ?? backImage ?? sideImage;
+  String? get bestImage =>
+      frontImage ?? thumbImage ?? (images.isNotEmpty ? images.first : null) ?? backImage ?? sideImage;
 
   List<String> get galleryImages {
     final list = <String>[];
-    for (final img in [frontImage, backImage, sideImage, thumbImage]) {
+    for (final img in [frontImage, backImage, sideImage, thumbImage, ...images, ...sourceExtras]) {
       if (img != null && img.isNotEmpty && !list.contains(img)) {
         list.add(img);
       }
@@ -291,6 +380,31 @@ class ProductModel {
     final sizesList = rawSizes is List
         ? rawSizes.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
         : <String>[];
+
+    final imgsList = <String>[];
+    if (j['images'] is List) {
+      for (final img in (j['images'] as List)) {
+        final s = img?.toString().trim() ?? '';
+        if (s.isNotEmpty) imgsList.add(s);
+      }
+    }
+
+    final srcExtras = <String>[];
+    if (j['source_extras'] is List) {
+      for (final img in (j['source_extras'] as List)) {
+        final s = img?.toString().trim() ?? '';
+        if (s.isNotEmpty) srcExtras.add(s);
+      }
+    }
+
+    final catsList = <CategoryModel>[];
+    if (j['categories'] is List) {
+      for (final c in (j['categories'] as List)) {
+        if (c is Map) {
+          catsList.add(CategoryModel.fromJson(Map<String, dynamic>.from(c)));
+        }
+      }
+    }
 
     final tiers = <WholesaleTier>[];
     if (j['wholesale_tiers'] is List) {
@@ -323,10 +437,10 @@ class ProductModel {
       rawName: j['name'],
       slug: (j['slug'] ?? '').toString(),
       sku: j['sku']?.toString(),
-      frontImage: (j['front_image'] ?? j['piece_image_url'])?.toString(),
-      sideImage: j['side_image']?.toString(),
-      backImage: j['back_image']?.toString(),
-      thumbImage: (j['thumb_image'] ?? j['piece_image_url'])?.toString(),
+      frontImage: (j['front_image'] ?? j['source_front'] ?? j['piece_image_url'])?.toString(),
+      sideImage: (j['side_image'] ?? j['source_side'])?.toString(),
+      backImage: (j['back_image'] ?? j['source_back'])?.toString(),
+      thumbImage: (j['thumb_image'] ?? j['thumbnail'] ?? j['piece_image_url'])?.toString(),
       rawDesc: j['description'],
       price: toDoubleOrNull(j['price']),
       discount: toDoubleOrNull(j['discount']),
@@ -337,9 +451,15 @@ class ProductModel {
       isFavorite: j['is_favorite'] == true,
       isFeatured: j['is_featured'] == true,
       isNew: j['is_new'] == true,
+      isActive: j['is_active'] != false && j['is_active'] != 0,
+      isBookable: j['is_bookable'] == true || j['is_bookable'] == 1,
+      lifecycleStatus: (j['lifecycle_status'] ?? j['approval_status'])?.toString(),
       ratingAvg: toDoubleOrNull(rating['average']) ?? 0,
       ratingCount: toIntValue(rating['count']),
       sizes: sizesList,
+      images: imgsList,
+      sourceExtras: srcExtras,
+      categories: catsList,
       wholesaleTiers: tiers,
       variants: variantsList,
       vendor: vendorMap != null ? VendorModel.fromJson(vendorMap) : null,
@@ -882,36 +1002,122 @@ class PlanModel {
   }
 }
 
+class TicketMessageModel {
+  final int id;
+  final int ticketId;
+  final String senderType; // 'user' | 'admin'
+  final String senderName;
+  final String? senderEmail;
+  final String? senderRole;
+  final String message;
+  final List<String> attachments;
+  final String? createdAt;
+  final String? updatedAt;
+
+  const TicketMessageModel({
+    required this.id,
+    this.ticketId = 0,
+    required this.senderType,
+    required this.senderName,
+    this.senderEmail,
+    this.senderRole,
+    required this.message,
+    this.attachments = const [],
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  bool get isAdmin => senderType.toLowerCase() == 'admin';
+
+  factory TicketMessageModel.fromJson(Map<String, dynamic> j) {
+    final senderMap = j['sender'] is Map ? Map<String, dynamic>.from(j['sender'] as Map) : null;
+    final rawAttach = j['attachments'];
+    final attachList = <String>[];
+    if (rawAttach is List) {
+      for (final a in rawAttach) {
+        final s = a?.toString().trim() ?? '';
+        if (s.isNotEmpty) attachList.add(s);
+      }
+    }
+    String role = '';
+    if (senderMap?['roles'] is List && (senderMap!['roles'] as List).isNotEmpty) {
+      role = (senderMap['roles'] as List).first.toString();
+    }
+    final sType = (j['sender_type'] ?? (role.contains('admin') ? 'admin' : 'user')).toString();
+    return TicketMessageModel(
+      id: toIntValue(j['id']),
+      ticketId: toIntValue(j['ticket_id']),
+      senderType: sType,
+      senderName: (senderMap?['name'] ?? j['sender_name'] ?? (sType == 'admin' ? 'Admin' : 'You')).toString(),
+      senderEmail: senderMap?['email']?.toString(),
+      senderRole: role.isEmpty ? null : role,
+      message: (j['message'] ?? j['body'] ?? '').toString(),
+      attachments: attachList,
+      createdAt: j['created_at']?.toString(),
+      updatedAt: j['updated_at']?.toString(),
+    );
+  }
+}
+
 class TicketModel {
   final int id;
+  final int? userId;
+  final int? vendorId;
   final String subject;
   final String status;
+  final String? ticketFrom;
   final String? description;
+  final List<String> attachments;
   final String? createdAt;
-  final List<Map<String, dynamic>> messages;
+  final String? updatedAt;
+  final int messagesCount;
+  final List<TicketMessageModel> messages;
 
   const TicketModel({
     required this.id,
+    this.userId,
+    this.vendorId,
     required this.subject,
     required this.status,
+    this.ticketFrom,
     this.description,
+    this.attachments = const [],
     this.createdAt,
+    this.updatedAt,
+    this.messagesCount = 0,
     this.messages = const [],
   });
 
+  bool get isPending => status.toLowerCase().trim() == 'pending';
+
   factory TicketModel.fromJson(Map<String, dynamic> j) {
-    final msgs = <Map<String, dynamic>>[];
+    final msgs = <TicketMessageModel>[];
     if (j['messages'] is List) {
       for (final m in (j['messages'] as List)) {
-        if (m is Map) msgs.add(Map<String, dynamic>.from(m));
+        if (m is Map) {
+          msgs.add(TicketMessageModel.fromJson(Map<String, dynamic>.from(m)));
+        }
+      }
+    }
+    final attach = <String>[];
+    if (j['attachments'] is List) {
+      for (final a in (j['attachments'] as List)) {
+        final s = a?.toString().trim() ?? '';
+        if (s.isNotEmpty) attach.add(s);
       }
     }
     return TicketModel(
       id: toIntValue(j['id']),
+      userId: j['user_id'] != null ? toIntValue(j['user_id']) : null,
+      vendorId: j['vendor_id'] != null ? toIntValue(j['vendor_id']) : null,
       subject: (j['subject'] ?? j['title'] ?? '').toString(),
       status: (j['status'] ?? 'pending').toString(),
+      ticketFrom: j['ticket_from']?.toString(),
       description: (j['description'] ?? j['message'])?.toString(),
+      attachments: attach,
       createdAt: j['created_at']?.toString(),
+      updatedAt: j['updated_at']?.toString(),
+      messagesCount: toIntValue(j['messages_count'], msgs.length),
       messages: msgs,
     );
   }

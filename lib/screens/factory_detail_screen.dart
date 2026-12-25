@@ -56,7 +56,11 @@ class _FactoryDetailScreenState extends State<FactoryDetailScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(name)),
       body: RefreshIndicator(
-        onRefresh: () async => setState(() => _future = _load()),
+        onRefresh: () async {
+          setState(() {
+            _future = _load();
+          });
+        },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [

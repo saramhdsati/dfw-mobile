@@ -25,16 +25,38 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _loginCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _passFocus = FocusNode();
   bool _obscure = true;
   bool _loading = false;
   String? _error;
   int _selectedRole = 0; // 0 = Buyer / Office, 1 = Factory / Vendor
 
   @override
+  void initState() {
+    super.initState();
+    final saved = widget.state.savedAccounts;
+    if (saved.isNotEmpty) {
+      final last = saved.first;
+      _loginCtrl.text = last.login;
+      _selectedRole = last.isVendor ? 1 : 0;
+    }
+  }
+
+  @override
   void dispose() {
     _loginCtrl.dispose();
     _passCtrl.dispose();
+    _passFocus.dispose();
     super.dispose();
+  }
+
+  void _selectSavedAccount(SavedAccount acc) {
+    setState(() {
+      _selectedRole = acc.isVendor ? 1 : 0;
+      _loginCtrl.text = acc.login;
+      _error = null;
+    });
+    _passFocus.requestFocus();
   }
 
   Future<void> _submit() async {
@@ -147,6 +169,113 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 18),
+            if (st.savedAccounts.isNotEmpty) ...[
+              Text(
+                st.tr('الحسابات المحفوظة على هذا الجهاز', 'Saved Accounts on Device'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: DfwColors.muted),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 68,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: st.savedAccounts.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final acc = st.savedAccounts[i];
+                    final isActive =
+                        _loginCtrl.text.trim().toLowerCase() == acc.login.toLowerCase() &&
+                            _selectedRole == (acc.isVendor ? 1 : 0);
+                    return Material(
+                      color: isActive ? DfwColors.primarySoft : Theme.of(context).cardColor,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _selectSavedAccount(acc),
+                        child: Container(
+                          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 6, 8),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isActive ? DfwColors.deepCherry : DfwColors.line,
+                              width: isActive ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 16,
+                                backgroundColor: isActive ? DfwColors.deepCherry : DfwColors.surfaceSoft,
+                                child: Icon(
+                                  acc.isVendor ? Icons.factory_outlined : Icons.person_outline,
+                                  size: 16,
+                                  color: isActive ? Colors.white : DfwColors.deepCherry,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 130),
+                                        child: Text(
+                                          acc.factoryName ?? acc.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: acc.isVendor ? DfwColors.deepCherry.withValues(alpha: 0.12) : DfwColors.surfaceSoft,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          acc.isVendor ? st.tr('مصنع', 'Factory') : st.tr('مشتري', 'Buyer'),
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: acc.isVendor ? DfwColors.deepCherry : DfwColors.muted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 180),
+                                    child: Text(
+                                      acc.login,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11, color: DfwColors.muted),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              IconButton(
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                padding: EdgeInsets.zero,
+                                tooltip: st.tr('إزالة من الجهاز', 'Remove from device'),
+                                icon: const Icon(Icons.close_rounded, size: 15, color: DfwColors.muted),
+                                onPressed: () => st.removeSavedAccount(acc),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(18),
@@ -174,6 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _passCtrl,
+                      focusNode: _passFocus,
                       obscureText: _obscure,
                       decoration: InputDecoration(
                         labelText: st.tr('كلمة المرور', 'Password'),
@@ -192,6 +322,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             builder: (_) => ForgotPasswordScreen(
                               state: st,
                               api: widget.api,
+                              initialEmail: _loginCtrl.text.trim(),
                               onSuccess: widget.onAuthenticated,
                             ),
                           ),
@@ -688,12 +819,14 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
 class ForgotPasswordScreen extends StatefulWidget {
   final AppState state;
   final DfwApiClient api;
+  final String? initialEmail;
   final VoidCallback onSuccess;
 
   const ForgotPasswordScreen({
     super.key,
     required this.state,
     required this.api,
+    this.initialEmail,
     required this.onSuccess,
   });
 
@@ -702,14 +835,25 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailCtrl = TextEditingController();
+  late final TextEditingController _emailCtrl;
   final _codeCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   int _step = 0;
   String? _resetToken;
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialEmail?.trim().isNotEmpty == true
+        ? widget.initialEmail!.trim()
+        : (widget.state.savedAccounts.isNotEmpty ? widget.state.savedAccounts.first.login : '');
+    _emailCtrl = TextEditingController(text: initial);
+  }
 
   @override
   void dispose() {
@@ -721,6 +865,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   Future<void> _next() async {
+    final st = widget.state;
+    if (_step == 0 && _emailCtrl.text.trim().isEmpty) {
+      setState(() => _error = st.tr('يرجى إدخال البريد الإلكتروني', 'Please enter your email address'));
+      return;
+    }
+    if (_step == 1 && _codeCtrl.text.trim().isEmpty) {
+      setState(() => _error = st.tr('يرجى إدخال رمز التحقق', 'Please enter the 6-digit code'));
+      return;
+    }
+    if (_step == 2 && (_passCtrl.text.length < 6 || _passCtrl.text != _confirmCtrl.text)) {
+      setState(
+        () => _error = st.tr(
+          'تأكد من تطابق كلمة المرور الجديدة (6 أحرف على الأقل)',
+          'Passwords must match and be at least 6 characters',
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
@@ -756,68 +919,159 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final st = widget.state;
+    final stepTitles = [
+      st.tr('إرسال رمز التحقق', 'Verify Your Email'),
+      st.tr('تأكيد رمز OTP', 'Enter 6-Digit Code'),
+      st.tr('كلمة مرور جديدة', 'New Password'),
+    ];
+    final stepSubtitles = [
+      st.tr('أدخل بريدك الإلكتروني التجاري لإرسال رمز التحقق.', 'Enter your account email to receive a reset OTP code.'),
+      st.tr('أدخل الرمز المرسل إلى ${_emailCtrl.text.trim()}', 'Enter the 6-digit code sent to ${_emailCtrl.text.trim()}'),
+      st.tr('اختر كلمة مرور قوية جديدة لحسابك.', 'Choose a new password for your account.'),
+    ];
+
     return Scaffold(
       appBar: AppBar(title: Text(st.tr('استعادة كلمة المرور', 'Reset Password'))),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  _step == 0
-                      ? st.tr('الخطوة 1: أدخل بريدك التجاري لإرسال رمز OTP', 'Step 1: Enter your email to receive an OTP')
-                      : _step == 1
-                          ? st.tr('الخطوة 2: أدخل الرمز المكون من 6 أرقام', 'Step 2: Enter the 6-digit OTP code')
-                          : st.tr('الخطوة 3: تعيين كلمة مرور جديدة', 'Step 3: Set a new password'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Center(
+                        child: CircleAvatar(
+                          radius: 28,
+                          backgroundColor: DfwColors.primarySoft,
+                          child: Icon(
+                            Icons.lock_reset_rounded,
+                            size: 30,
+                            color: DfwColors.deepCherry,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        stepTitles[_step],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        stepSubtitles[_step],
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: DfwColors.muted, fontSize: 13, height: 1.45),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: List.generate(3, (idx) {
+                          final active = idx <= _step;
+                          return Expanded(
+                            child: Container(
+                              height: 4,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                color: active ? DfwColors.deepCherry : DfwColors.surfaceSoft,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 20),
+                      if (_error != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: DfwColors.dangerSoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: DfwColors.onDangerSoft, fontSize: 12.5),
+                          ),
+                        ),
+                      if (_step == 0)
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(
+                            labelText: st.tr('البريد الإلكتروني', 'Email Address'),
+                            prefixIcon: const Icon(Icons.mail_outline),
+                          ),
+                        ),
+                      if (_step == 1)
+                        TextField(
+                          controller: _codeCtrl,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 6),
+                          decoration: InputDecoration(
+                            labelText: st.tr('رمز التحقق (6 أرقام)', '6-digit Code'),
+                            prefixIcon: const Icon(Icons.pin_outlined),
+                          ),
+                        ),
+                      if (_step == 2) ...[
+                        TextField(
+                          controller: _passCtrl,
+                          obscureText: _obscureNew,
+                          decoration: InputDecoration(
+                            labelText: st.tr('كلمة المرور الجديدة', 'New Password'),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(_obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                              onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _confirmCtrl,
+                          obscureText: _obscureConfirm,
+                          decoration: InputDecoration(
+                            labelText: st.tr('تأكيد كلمة المرور', 'Confirm Password'),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                              onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                        onPressed: _loading ? null : _next,
+                        child: Text(
+                          _loading
+                              ? st.tr('جارٍ التنفيذ...', 'Processing...')
+                              : _step == 2
+                                  ? st.tr('حفظ ودخول', 'Save & Sign In')
+                                  : st.tr('متابعة', 'Continue'),
+                        ),
+                      ),
+                      if (_step > 0) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _loading ? null : () => setState(() {
+                            _error = null;
+                            _step--;
+                          }),
+                          child: Text(st.tr('الرجوع للخطوة السابقة', 'Back to Previous Step')),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(_error!, style: const TextStyle(color: DfwColors.danger, fontSize: 12.5)),
-                  ),
-                if (_step == 0)
-                  TextField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(labelText: st.tr('البريد الإلكتروني', 'Email')),
-                  ),
-                if (_step == 1)
-                  TextField(
-                    controller: _codeCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: st.tr('رمز التحقق (6 أرقام)', '6-digit Code')),
-                  ),
-                if (_step == 2) ...[
-                  TextField(
-                    controller: _passCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: st.tr('كلمة المرور الجديدة', 'New Password')),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _confirmCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: st.tr('تأكيد كلمة المرور', 'Confirm Password')),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: _loading ? null : _next,
-                  child: Text(
-                    _loading
-                        ? st.tr('جارٍ التنفيذ...', 'Processing...')
-                        : _step == 2
-                            ? st.tr('حفظ ودخول', 'Save & Sign In')
-                            : st.tr('متابعة', 'Continue'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),

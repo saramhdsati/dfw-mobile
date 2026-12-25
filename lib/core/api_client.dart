@@ -137,6 +137,13 @@ class DfwApiClient {
     return list.whereType<Map>().map((e) => PlanModel.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
+  Future<List<CategoryModel>> getCategoriesTree() async {
+    final res = await _request('GET', '/categories/tree');
+    final list = res['data'];
+    if (list is! List) return [];
+    return list.whereType<Map>().map((e) => CategoryModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
   Future<Map<String, dynamic>> getHeroShowroom() async {
     final res = await _request('GET', '/hero-showroom');
     return res['showroom'] is Map ? Map<String, dynamic>.from(res['showroom'] as Map) : {};
@@ -253,7 +260,7 @@ class DfwApiClient {
     if (token == null || token.isEmpty) {
       throw ApiException('Login token missing');
     }
-    await state.setAuth(token, user);
+    await state.setAuth(token, user, loginHint: emailOrPhone);
   }
 
   Future<Map<String, dynamic>> registerBuyer({
@@ -281,7 +288,7 @@ class DfwApiClient {
     final token = data['token']?.toString();
     final user = data['user'] is Map ? Map<String, dynamic>.from(data['user'] as Map) : null;
     if (token != null && token.isNotEmpty) {
-      await state.setAuth(token, user);
+      await state.setAuth(token, user, loginHint: email);
     }
   }
 
@@ -636,6 +643,20 @@ class DfwApiClient {
     });
   }
 
+  Future<TicketModel> getTicket(int id) async {
+    final res = await _request('GET', '/tickets/$id');
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : res;
+    return TicketModel.fromJson(data);
+  }
+
+  Future<TicketMessageModel> addTicketMessage(int ticketId, String message) async {
+    final res = await _request('POST', '/tickets/$ticketId/add-message', payload: {
+      'message': message,
+    });
+    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : res;
+    return TicketMessageModel.fromJson(data);
+  }
+
   // ==================== VENDOR (FACTORY) AUTH & DASHBOARD ====================
 
   Future<void> vendorLogin(String emailOrPhone, String password) async {
@@ -649,7 +670,7 @@ class DfwApiClient {
     if (token == null || token.isEmpty) {
       throw ApiException('Login token missing');
     }
-    await state.setAuth(token, user);
+    await state.setAuth(token, user, loginHint: emailOrPhone);
   }
 
   Future<Map<String, dynamic>> vendorRegister({
@@ -681,7 +702,7 @@ class DfwApiClient {
     final token = data['token']?.toString();
     final user = data['user'] is Map ? Map<String, dynamic>.from(data['user'] as Map) : null;
     if (token != null && token.isNotEmpty) {
-      await state.setAuth(token, user);
+      await state.setAuth(token, user, loginHint: ownerEmail);
     }
     return data;
   }
@@ -784,64 +805,270 @@ class DfwApiClient {
   }
 
   Future<ProductModel> createVendorProduct({
+    String type = 'simple',
     required String nameEn,
     String? nameAr,
     String? descriptionEn,
     String? descriptionAr,
     String? sku,
+    String? slug,
     required double price,
+    double? discount,
+    String? discountType,
     int moq = 1,
     List<int>? categories,
     List<String>? sizes,
+    List<Map<String, dynamic>>? wholesaleTiers,
+    Map<int, int>? branchStocks,
     bool isActive = true,
+    bool isFeatured = false,
+    bool isNew = false,
+    bool isBookable = false,
+    String? thumbnailPath,
+    List<String>? imagePaths,
+    String? sourceFrontPath,
+    String? sourceBackPath,
+    String? sourceSidePath,
+    List<String>? sourceExtraPaths,
   }) async {
-    final res = await _request('POST', '/vendor/products', payload: {
-      'type': 'simple',
-      'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
-      if (descriptionEn != null || descriptionAr != null)
-        'description': {
-          'en': ?descriptionEn,
-          'ar': ?descriptionAr,
-        },
-      if (sku != null && sku.isNotEmpty) 'sku': sku,
-      'price': price,
-      'moq': moq,
-      if (categories != null && categories.isNotEmpty) 'categories': categories,
-      if (sizes != null && sizes.isNotEmpty) 'sizes': sizes,
-      'is_active': isActive,
-    });
-    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
-    return ProductModel.fromJson(data);
+    return _submitVendorProduct(
+      '/vendor/products',
+      type: type,
+      nameEn: nameEn,
+      nameAr: nameAr,
+      descriptionEn: descriptionEn,
+      descriptionAr: descriptionAr,
+      sku: sku,
+      slug: slug,
+      price: price,
+      discount: discount,
+      discountType: discountType,
+      moq: moq,
+      categories: categories,
+      sizes: sizes,
+      wholesaleTiers: wholesaleTiers,
+      branchStocks: branchStocks,
+      isActive: isActive,
+      isFeatured: isFeatured,
+      isNew: isNew,
+      isBookable: isBookable,
+      thumbnailPath: thumbnailPath,
+      imagePaths: imagePaths,
+      sourceFrontPath: sourceFrontPath,
+      sourceBackPath: sourceBackPath,
+      sourceSidePath: sourceSidePath,
+      sourceExtraPaths: sourceExtraPaths,
+    );
   }
 
   Future<ProductModel> updateVendorProduct(
     int productId, {
+    String type = 'simple',
     required String nameEn,
     String? nameAr,
     String? descriptionEn,
     String? descriptionAr,
     String? sku,
+    String? slug,
     required double price,
+    double? discount,
+    String? discountType,
     int moq = 1,
     List<int>? categories,
     List<String>? sizes,
+    List<Map<String, dynamic>>? wholesaleTiers,
+    Map<int, int>? branchStocks,
     bool isActive = true,
+    bool isFeatured = false,
+    bool isNew = false,
+    bool isBookable = false,
+    String? thumbnailPath,
+    List<String>? imagePaths,
+    String? sourceFrontPath,
+    String? sourceBackPath,
+    String? sourceSidePath,
+    List<String>? sourceExtraPaths,
   }) async {
-    final res = await _request('POST', '/vendor/products/$productId', payload: {
-      'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
-      if (descriptionEn != null || descriptionAr != null)
-        'description': {
-          'en': ?descriptionEn,
-          'ar': ?descriptionAr,
-        },
-      if (sku != null && sku.isNotEmpty) 'sku': sku,
-      'price': price,
-      'moq': moq,
-      if (categories != null && categories.isNotEmpty) 'categories': categories,
-      if (sizes != null && sizes.isNotEmpty) 'sizes': sizes,
-      'is_active': isActive,
-    });
-    final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+    return _submitVendorProduct(
+      '/vendor/products/$productId',
+      type: type,
+      nameEn: nameEn,
+      nameAr: nameAr,
+      descriptionEn: descriptionEn,
+      descriptionAr: descriptionAr,
+      sku: sku,
+      slug: slug,
+      price: price,
+      discount: discount,
+      discountType: discountType,
+      moq: moq,
+      categories: categories,
+      sizes: sizes,
+      wholesaleTiers: wholesaleTiers,
+      branchStocks: branchStocks,
+      isActive: isActive,
+      isFeatured: isFeatured,
+      isNew: isNew,
+      isBookable: isBookable,
+      thumbnailPath: thumbnailPath,
+      imagePaths: imagePaths,
+      sourceFrontPath: sourceFrontPath,
+      sourceBackPath: sourceBackPath,
+      sourceSidePath: sourceSidePath,
+      sourceExtraPaths: sourceExtraPaths,
+    );
+  }
+
+  Future<ProductModel> _submitVendorProduct(
+    String path, {
+    required String type,
+    required String nameEn,
+    String? nameAr,
+    String? descriptionEn,
+    String? descriptionAr,
+    String? sku,
+    String? slug,
+    required double price,
+    double? discount,
+    String? discountType,
+    int moq = 1,
+    List<int>? categories,
+    List<String>? sizes,
+    List<Map<String, dynamic>>? wholesaleTiers,
+    Map<int, int>? branchStocks,
+    bool isActive = true,
+    bool isFeatured = false,
+    bool isNew = false,
+    bool isBookable = false,
+    String? thumbnailPath,
+    List<String>? imagePaths,
+    String? sourceFrontPath,
+    String? sourceBackPath,
+    String? sourceSidePath,
+    List<String>? sourceExtraPaths,
+  }) async {
+    final hasFiles = (thumbnailPath != null && thumbnailPath.isNotEmpty) ||
+        (sourceFrontPath != null && sourceFrontPath.isNotEmpty) ||
+        (sourceBackPath != null && sourceBackPath.isNotEmpty) ||
+        (sourceSidePath != null && sourceSidePath.isNotEmpty) ||
+        (imagePaths != null && imagePaths.isNotEmpty) ||
+        (sourceExtraPaths != null && sourceExtraPaths.isNotEmpty);
+
+    if (!hasFiles) {
+      final res = await _request('POST', path, payload: {
+        'type': type,
+        'name': {'en': nameEn, 'ar': (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn},
+        if (descriptionEn != null || descriptionAr != null)
+          'description': {
+            'en': ?descriptionEn,
+            'ar': ?descriptionAr,
+          },
+        if (sku != null && sku.isNotEmpty) 'sku': sku,
+        if (slug != null && slug.isNotEmpty) 'slug': slug,
+        'price': price,
+        'discount': ?discount,
+        if (discountType != null && discountType.isNotEmpty) 'discount_type': discountType,
+        'moq': moq,
+        if (categories != null && categories.isNotEmpty) 'categories': categories,
+        if (sizes != null && sizes.isNotEmpty) 'sizes': sizes,
+        if (wholesaleTiers != null && wholesaleTiers.isNotEmpty) 'wholesale_tiers': wholesaleTiers,
+        if (branchStocks != null && branchStocks.isNotEmpty)
+          'branch_stocks': {for (final e in branchStocks.entries) '${e.key}': e.value},
+        'is_active': isActive,
+        'is_featured': isFeatured,
+        'is_new': isNew,
+        'is_bookable': isBookable,
+      });
+      final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : <String, dynamic>{};
+      return ProductModel.fromJson(data);
+    }
+
+    final req = http.MultipartRequest('POST', _buildUri(path));
+    req.headers.addAll(_headers());
+    req.fields['type'] = type;
+    req.fields['name[en]'] = nameEn;
+    req.fields['name[ar]'] = (nameAr != null && nameAr.isNotEmpty) ? nameAr : nameEn;
+    if (descriptionEn != null && descriptionEn.isNotEmpty) req.fields['description[en]'] = descriptionEn;
+    if (descriptionAr != null && descriptionAr.isNotEmpty) req.fields['description[ar]'] = descriptionAr;
+    if (sku != null && sku.isNotEmpty) req.fields['sku'] = sku;
+    if (slug != null && slug.isNotEmpty) req.fields['slug'] = slug;
+    req.fields['price'] = price.toString();
+    if (discount != null) req.fields['discount'] = discount.toString();
+    if (discountType != null && discountType.isNotEmpty) req.fields['discount_type'] = discountType;
+    req.fields['moq'] = moq.toString();
+    req.fields['is_active'] = isActive ? '1' : '0';
+    req.fields['is_featured'] = isFeatured ? '1' : '0';
+    req.fields['is_new'] = isNew ? '1' : '0';
+    req.fields['is_bookable'] = isBookable ? '1' : '0';
+
+    if (categories != null) {
+      for (int i = 0; i < categories.length; i++) {
+        req.fields['categories[$i]'] = categories[i].toString();
+      }
+    }
+    if (sizes != null) {
+      for (int i = 0; i < sizes.length; i++) {
+        req.fields['sizes[$i]'] = sizes[i];
+      }
+    }
+    if (wholesaleTiers != null) {
+      for (int i = 0; i < wholesaleTiers.length; i++) {
+        final tier = wholesaleTiers[i];
+        req.fields['wholesale_tiers[$i][min_qty]'] = '${tier['min_qty'] ?? 1}';
+        if (tier['max_qty'] != null) {
+          req.fields['wholesale_tiers[$i][max_qty]'] = '${tier['max_qty']}';
+        }
+        req.fields['wholesale_tiers[$i][price]'] = '${tier['price'] ?? 0}';
+        if (tier['label'] != null && tier['label'].toString().isNotEmpty) {
+          req.fields['wholesale_tiers[$i][label]'] = tier['label'].toString();
+        }
+      }
+    }
+    if (branchStocks != null) {
+      branchStocks.forEach((branchId, qty) {
+        req.fields['branch_stocks[$branchId]'] = qty.toString();
+      });
+    }
+
+    if (thumbnailPath != null && thumbnailPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('thumbnail', thumbnailPath));
+    }
+    if (sourceFrontPath != null && sourceFrontPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('source_front', sourceFrontPath));
+    }
+    if (sourceBackPath != null && sourceBackPath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('source_back', sourceBackPath));
+    }
+    if (sourceSidePath != null && sourceSidePath.isNotEmpty) {
+      req.files.add(await http.MultipartFile.fromPath('source_side', sourceSidePath));
+    }
+    if (imagePaths != null) {
+      for (final p in imagePaths) {
+        if (p.isNotEmpty) {
+          req.files.add(await http.MultipartFile.fromPath('images[]', p));
+        }
+      }
+    }
+    if (sourceExtraPaths != null) {
+      for (final p in sourceExtraPaths) {
+        if (p.isNotEmpty) {
+          req.files.add(await http.MultipartFile.fromPath('source_extras[]', p));
+        }
+      }
+    }
+
+    final streamed = await req.send().timeout(const Duration(seconds: 45));
+    final res = await http.Response.fromStream(streamed);
+    final body = _decode(res.body);
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      String msg = body['message']?.toString() ?? 'Upload failed (${res.statusCode})';
+      if (body['errors'] is Map && (body['errors'] as Map).isNotEmpty) {
+        final first = (body['errors'] as Map).values.first;
+        if (first is List && first.isNotEmpty) msg = first.first.toString();
+      }
+      throw ApiException(msg, res.statusCode);
+    }
+    final data = body['data'] is Map ? Map<String, dynamic>.from(body['data'] as Map) : <String, dynamic>{};
     return ProductModel.fromJson(data);
   }
 

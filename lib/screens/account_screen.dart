@@ -1,11 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/api_client.dart';
 import '../core/app_state.dart';
 import '../core/theme.dart';
 import '../widgets/shared_widgets.dart';
 import 'account_subscreens.dart';
-import 'auth_screens.dart';
 import 'orders_screen.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -185,70 +183,6 @@ class AccountScreen extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // Factory / Vendor Dashboard Card
-        Card(
-          color: DfwColors.slateDark,
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.factory_outlined, color: DfwColors.gold),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        st.tr('بوابة أصحاب المصانع (Vendor Dashboard)', 'Factory Owner Dashboard'),
-                        style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  st.tr(
-                    'يمكنك فتح صالة مصنع تجريبية مباشرة داخل التطبيق عبر API، أو فتح لوحة الويب لإدارة المصنع الحالي.',
-                    'Launch a free factory trial directly inside the app via API, or open the Web Dashboard for an existing factory.',
-                  ),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (st.demoTrialEnabled)
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(backgroundColor: DfwColors.gold, foregroundColor: DfwColors.ink),
-                        icon: const Icon(Icons.rocket_launch_outlined, size: 17),
-                        label: Text(st.tr('فتح لوحة مصنع تجريبية', 'Launch Factory Trial')),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => RegisterScreen(
-                              state: st,
-                              api: api,
-                              initialFactoryTab: true,
-                              onAuthenticated: () {},
-                            ),
-                          ),
-                        ),
-                      ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
-                      icon: const Icon(Icons.open_in_new, size: 17),
-                      label: Text(st.tr('لوحة المصنع (الويب)', 'Web Dashboard')),
-                      onPressed: () => launchUrl(Uri.parse(st.vendorPortalUrl), mode: LaunchMode.externalApplication),
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ),
         ),
 
